@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anaglyph 3D Skeet Eye-Tracking Trainer</title>
+<meta name="claude:search" content="A full-screen anaglyph 3D skeet shooting eye-tracking trainer for red/cyan glasses. Clay targets fly high-house and low-house arcs across a dark range with stereoscopic depth, motion-blur streaks, speed presets and dry-fire poster guides. A side drawer holds launch, speed, depth and RGB calibration sliders. Also called a clay target tracking drill or dry-fire vision trainer.">
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+:root{--bg:#05070a;--panel:#0b1017;--line:#1c2733;--text:#e6edf3;--dim:#8b98a8;--acc:#22d3ee;--hot:#f87171}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+button,select,input{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#view{position:fixed;inset:0;width:100vw;height:100dvh;display:block;background:var(--bg);touch-action:manipulation}
+#hud{position:fixed;top:12px;left:12px;z-index:5;background:rgba(11,16,23,.78);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:12px;line-height:1.5;letter-spacing:.04em;pointer-events:none}
+#hud b{color:var(--acc);font-weight:600}
+#quick{position:fixed;top:12px;right:12px;z-index:7;display:flex;gap:8px}
+.qb{background:rgba(11,16,23,.85);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:12px;font-weight:600;letter-spacing:.06em;cursor:pointer}
+.qb:hover{border-color:var(--acc)}
+.qb.pull{background:var(--hot);border-color:var(--hot);color:#1a0505}
+</style>
+<canvas id="view"></canvas>
+<div id="hud"><div>MODE <b id="hudMode">HIGH HOUSE</b></div><div>Z-DEPTH <b id="hudZ">—</b></div></div>
+<div id="quick">
+  <button class="qb pull" id="btnPull">PULL</button>
+  <button class="qb" id="btnFull">Fullscreen</button>
+  <button class="qb" id="btnDrawer">Hide</button>
+</div>
+
+<style>
+#drawer{position:fixed;top:60px;right:12px;bottom:12px;width:min(340px,calc(100vw - 24px));z-index:6;background:rgba(11,16,23,.94);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;transition:transform .25s,opacity .25s}
+#drawer.shut{transform:translateX(calc(100% + 24px));opacity:0;pointer-events:none}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tab{flex:1;padding:11px 6px;font-size:12px;font-weight:600;letter-spacing:.05em;background:none;border:0;border-bottom:2px solid transparent;color:var(--dim);cursor:pointer}
+.tab.on{color:var(--text);border-bottom-color:var(--acc)}
+.pane{flex:1;overflow-y:auto;padding:14px;display:none}
+.pane.on{display:block}
+.row{margin-bottom:14px}
+.lab{display:flex;justify-content:space-between;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);margin-bottom:6px}
+.lab output{color:var(--text);font-variant-numeric:tabular-nums}
+.pane select{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px}
+input[type=range]{width:100%;accent-color:var(--acc);position:relative;z-index:1;margin:0}
+.bip{position:relative}
+.bip::before{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:#3b4a5c;border-radius:1px}
+.chk{display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:8px;cursor:pointer}
+.chk input{accent-color:var(--acc);width:16px;height:16px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.pre{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 8px;font-size:11.5px;text-align:left;cursor:pointer;line-height:1.3}
+.pre small{display:block;color:var(--dim)}
+.pre.on,.pre:hover{border-color:var(--acc)}
+.tele{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center}
+.tele div{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 2px}
+.tele b{display:block;font-size:16px;font-variant-numeric:tabular-nums}
+.tele span{font-size:10px;color:var(--dim);letter-spacing:.06em}
+.pane h3{font-size:11px;letter-spacing:.1em;text-transform:uppercase;margin:4px 0 10px;color:var(--acc)}
+.eyeL{color:#f87171}.eyeR{color:#22d3ee}
+.foot{border-top:1px solid var(--line);padding:8px 14px;font-size:11px;color:var(--dim);display:flex;justify-content:space-between}
+#toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);z-index:9;background:#111a24;border:1px solid var(--acc);border-radius:999px;padding:8px 16px;font-size:13px;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;white-space:nowrap}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+<aside id="drawer">
+  <div class="tabs">
+    <button class="tab on" data-tab="p1">Skeet &amp; Tracking</button>
+    <button class="tab" data-tab="p2">RGB Calibration</button>
+  </div>
+
+  <div class="pane on" id="p1">
+    <div class="row">
+      <div class="lab"><span>Launch mode</span></div>
+      <select id="mode">
+        <option value="high">High House (L → R)</option>
+        <option value="low">Low House (R → L)</option>
+        <option value="doubles">Doubles</option>
+        <option value="random">Auto-Random</option>
+      </select>
+    </div>
+    <label class="chk"><input type="checkbox" id="loop" checked> Auto-Loop</label>
+    <div class="row">
+      <div class="lab"><span>Cycle delay</span><output id="oDelay"></output></div>
+      <input type="range" id="delay" min="0.5" max="5" step="0.1" value="1.5">
+    </div>
+
+    <h3>Ballistics</h3>
+    <div class="row grid2" id="presets">
+      <button class="pre" data-m="0.35">Slow Practice<small>0.35×</small></button>
+      <button class="pre" data-m="0.6">Intermediate<small>0.60×</small></button>
+      <button class="pre" data-m="1">Real Skeet<small>1.00× · 42 mph</small></button>
+      <button class="pre" data-m="1.19">Real Trap<small>1.19× · 45 mph</small></button>
+      <button class="pre" data-m="1.52" style="grid-column:span 2">Fast Sporting Clays<small>1.52× · 55 mph</small></button>
+    </div>
+    <label class="chk"><input type="checkbox" id="fov" checked> True FOV Timing</label>
+    <div class="row">
+      <div class="lab"><span>Flight speed multiplier</span><output id="oMult"></output></div>
+      <input type="range" id="mult" min="0.2" max="2.5" step="0.01" value="1">
+    </div>
+    <div class="row tele">
+      <div><b id="tMph">—</b><span>LAUNCH MPH</span></div>
+      <div><b id="tFps">—</b><span>VELOCITY FPS</span></div>
+      <div><b id="tSec">—</b><span>CROSSING s</span></div>
+    </div>
+
+    <h3>Display</h3>
+    <div class="row">
+      <div class="lab"><span>3D depth (disparity)</span><output id="oDisp"></output></div>
+      <div class="bip"><input type="range" id="disp" min="-45" max="45" step="1" value="18"></div>
+    </div>
+    <div class="row">
+      <div class="lab"><span>Target size (TV scale)</span><output id="oSize"></output></div>
+      <input type="range" id="size" min="0.6" max="2.5" step="0.05" value="1">
+    </div>
+    <label class="chk"><input type="checkbox" id="guides" checked> Dry-Fire Poster Guides</label>
+    <label class="chk"><input type="checkbox" id="grid" checked> 3D Range Horizon &amp; Grid</label>
+    <label class="chk"><input type="checkbox" id="trail" checked> Motion Trail Arc</label>
+  </div>
+
+  <div class="pane" id="p2">
+    <div class="row grid2">
+      <button class="pre" data-cal="std">Standard R/C</button>
+      <button class="pre" data-cal="ghost">Ghost Cancel</button>
+      <button class="pre" data-cal="zero" style="grid-column:span 2">Reset 0%</button>
+    </div>
+    <h3 class="eyeL">Left eye</h3>
+    <div class="row"><div class="lab"><span>Red</span><output id="oLR"></output></div><div class="bip"><input type="range" id="lR" min="-100" max="100" value="100"></div></div>
+    <div class="row"><div class="lab"><span>Green</span><output id="oLG"></output></div><div class="bip"><input type="range" id="lG" min="-100" max="100" value="0"></div></div>
+    <div class="row"><div class="lab"><span>Blue</span><output id="oLB"></output></div><div class="bip"><input type="range" id="lB" min="-100" max="100" value="0"></div></div>
+    <h3 class="eyeR">Right eye</h3>
+    <div class="row"><div class="lab"><span>Red</span><output id="oRR"></output></div><div class="bip"><input type="range" id="rR" min="-100" max="100" value="0"></div></div>
+    <div class="row"><div class="lab"><span>Green</span><output id="oRG"></output></div><div class="bip"><input type="range" id="rG" min="-100" max="100" value="100"></div></div>
+    <div class="row"><div class="lab"><span>Blue</span><output id="oRB"></output></div><div class="bip"><input type="range" id="rB" min="-100" max="100" value="100"></div></div>
+    <h3>Crosstalk</h3>
+    <div class="row"><div class="lab"><span>Offset (black level)</span><output id="oBias"></output></div><div class="bip"><input type="range" id="bias" min="-100" max="100" value="0"></div></div>
+  </div>
+
+  <div class="foot"><span>Space pull · G guides · H drawer · F full</span><span><b id="fps">0</b> FPS</span></div>
+</aside>
+<div id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const view = $('view'), vctx = view.getContext('2d');
+const leftCanvas = document.createElement('canvas'), rightCanvas = document.createElement('canvas');
+const lctx = leftCanvas.getContext('2d', {willReadFrequently: true});
+const rctx = rightCanvas.getContext('2d', {willReadFrequently: true});
+let W = 0, H = 0, S = 1, outImg = null;
+
+// ---------- settings (read from the controls) ----------
+const cfg = {};
+const K = 1.25, KD = 1 - Math.exp(-K);
+const MPH = [[0.2, 8.4], [0.35, 14.7], [0.6, 25.2], [1, 42], [1.19, 45], [1.52, 55], [2.5, 90]];
+function mphFor(m) {
+  for (let i = 1; i < MPH.length; i++) if (m <= MPH[i][0]) {
+    const [a, b] = [MPH[i - 1], MPH[i]];
+    return a[1] + (b[1] - a[1]) * (m - a[0]) / (b[0] - a[0]);
+  }
+  return 90;
+}
+const MODE_NAMES = {high: 'HIGH HOUSE', low: 'LOW HOUSE', doubles: 'DOUBLES', random: 'AUTO-RANDOM'};
+const pct = v => (v > 0 ? '+' : '') + v + '%';
+
+function readUI() {
+  cfg.mode = $('mode').value;
+  cfg.loop = $('loop').checked;
+  cfg.delay = +$('delay').value;
+  cfg.fov = $('fov').checked;
+  cfg.mult = +$('mult').value;
+  cfg.disp = +$('disp').value;
+  cfg.size = +$('size').value;
+  cfg.guides = $('guides').checked;
+  cfg.grid = $('grid').checked;
+  cfg.trail = $('trail').checked;
+  cfg.m = ['lR', 'lG', 'lB', 'rR', 'rG', 'rB'].map(id => +$(id).value / 100);
+  cfg.bias = +$('bias').value * 1.28;
+  cfg.dur = (cfg.fov ? 1.25 : 2.10) / cfg.mult;
+
+  $('oDelay').textContent = cfg.delay.toFixed(1) + ' s';
+  $('oMult').textContent = cfg.mult.toFixed(2) + '×';
+  $('oDisp').textContent = (cfg.disp > 0 ? '+' : '') + cfg.disp + ' px';
+  $('oSize').textContent = cfg.size.toFixed(2) + '×';
+  for (const [o, i] of [['oLR', 'lR'], ['oLG', 'lG'], ['oLB', 'lB'], ['oRR', 'rR'], ['oRG', 'rG'], ['oRB', 'rB'], ['oBias', 'bias']])
+    $(o).textContent = pct(+$(i).value);
+  const mph = mphFor(cfg.mult);
+  $('tMph').textContent = mph.toFixed(0);
+  $('tFps').textContent = (mph * 1.4667).toFixed(0);
+  $('tSec').textContent = cfg.dur.toFixed(2);
+  $('hudMode').textContent = MODE_NAMES[cfg.mode];
+  document.querySelectorAll('#presets .pre').forEach(b => b.classList.toggle('on', Math.abs(+b.dataset.m - cfg.mult) < 0.005));
+}
+
+// ---------- trajectories ----------
+const PATH = {
+  H: {p0: [0.04, 0.24], c: [0.50, 0.08], p2: [0.96, 0.78]},
+  L: {p0: [0.96, 0.76], c: [0.50, 0.16], p2: [0.04, 0.20]}
+};
+function bez(p, t) {
+  const a = (1 - t) * (1 - t), b = 2 * (1 - t) * t, c = t * t;
+  return [a * p.p0[0] + b * p.c[0] + c * p.p2[0], a * p.p0[1] + b * p.c[1] + c * p.p2[1]];
+}
+function bezD(p, t) {
+  return [2 * (1 - t) * (p.c[0] - p.p0[0]) + 2 * t * (p.p2[0] - p.c[0]),
+          2 * (1 - t) * (p.c[1] - p.p0[1]) + 2 * t * (p.p2[1] - p.c[1])];
+}
+const zAt = t => Math.sin(t * Math.PI) * 1.15 - 0.15;
+const drag = u => (1 - Math.exp(-K * u)) / KD;
+
+let clays = [], idleSince = 0;
+function pull() {
+  let m = cfg.mode;
+  if (m === 'random') m = ['high', 'low', 'doubles'][Math.floor(Math.random() * 3)];
+  const t0 = performance.now();
+  clays = (m === 'doubles' ? ['H', 'L'] : [m === 'high' ? 'H' : 'L']).map(h => ({h, t0}));
+}
+
+// ---------- per-eye scene ----------
+const HORIZON = 0.82;
+function drawEye(ctx, eye, now) {
+  const dx = z => eye * cfg.disp * S * z * 0.5;
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#060606'); g.addColorStop(HORIZON, '#141414'); g.addColorStop(HORIZON + 0.001, '#0c0c0c'); g.addColorStop(1, '#050505');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+
+  if (cfg.grid) {
+    const hy = HORIZON * H;
+    ctx.strokeStyle = '#2e2e2e'; ctx.lineWidth = Math.max(1, S);
+    ctx.beginPath();
+    ctx.moveTo(0, hy); ctx.lineTo(W, hy);
+    for (let i = 1; i <= 6; i++) {            // depth rows: far (behind screen) to near (in front)
+      const d = i / 6, y = hy + (H - hy) * d * d, z = -0.4 + 0.75 * d;
+      ctx.moveTo(dx(z) - 60, y); ctx.lineTo(W + dx(z) + 60, y);
+    }
+    for (let i = -10; i <= 10; i++) {          // perspective lines to the vanishing point
+      ctx.moveTo(W * 0.5 + i * W * 0.012 + dx(-0.4), hy);
+      ctx.lineTo(W * 0.5 + i * W * 0.14 + dx(0.35), H);
+    }
+    ctx.stroke();
+    // house silhouettes at the screen plane
+    ctx.fillStyle = '#1f1f1f';
+    ctx.fillRect(0, 0.17 * H, 0.05 * W, (HORIZON - 0.17) * H);
+    ctx.fillRect(0.95 * W, 0.68 * H, 0.05 * W, (HORIZON - 0.68) * H);
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0.032 * W, 0.225 * H, 0.018 * W, 0.03 * H);
+    ctx.fillRect(0.95 * W, 0.745 * H, 0.018 * W, 0.03 * H);
+  }
+
+  if (cfg.guides) {
+    ctx.lineWidth = Math.max(1.5, 2 * S); ctx.strokeStyle = '#5a5a5a';
+    ctx.setLineDash([10 * S, 9 * S]);
+    for (const k of ['H', 'L']) {
+      ctx.beginPath();
+      for (let i = 0; i <= 48; i++) {
+        const t = i / 48, [x, y] = bez(PATH[k], t), X = x * W + dx(zAt(t)), Y = y * H;
+        i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y);
+      }
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    ctx.font = `600 ${Math.round(13 * S)}px ui-sans-serif,system-ui,sans-serif`;
+    ctx.textAlign = 'center'; ctx.fillStyle = '#9a9a9a'; ctx.strokeStyle = '#9a9a9a';
+    for (const k of ['H', 'L']) {
+      const [x, y] = bez(PATH[k], 0.26), X = x * W + dx(zAt(0.26)), Y = y * H;
+      ctx.beginPath(); ctx.arc(X, Y, 9 * S, 0, 6.2832); ctx.stroke();
+      ctx.fillText('HOLD ' + k, X, Y + 28 * S);
+    }
+    const bx = 0.5 * W + dx(1), by = 0.43 * H, r = 16 * S;
+    ctx.beginPath();
+    ctx.moveTo(bx - r, by); ctx.lineTo(bx + r, by); ctx.moveTo(bx, by - r); ctx.lineTo(bx, by + r);
+    ctx.stroke();
+    ctx.beginPath(); ctx.arc(bx, by, r * 0.6, 0, 6.2832); ctx.stroke();
+    ctx.fillText('BREAK', bx, by + r + 16 * S);
+  }
+
+  for (const c of clays) {
+    const u = (now - c.t0) / 1000 / cfg.dur;
+    if (u < 0 || u >= 1) continue;
+    const p = PATH[c.h], t = drag(u), z = zAt(t), [x, y] = bez(p, t);
+    const X = x * W + dx(z), Y = y * H;
+
+    if (cfg.trail) {
+      ctx.strokeStyle = '#484848'; ctx.lineWidth = Math.max(1, 1.5 * S);
+      ctx.beginPath();
+      const n = Math.max(2, Math.ceil(t * 40));
+      for (let i = 0; i <= n; i++) {
+        const tt = t * i / n, [tx, ty] = bez(p, tt);
+        i ? ctx.lineTo(tx * W + dx(zAt(tt)), ty * H) : ctx.moveTo(tx * W + dx(zAt(tt)), ty * H);
+      }
+      ctx.stroke();
+    }
+
+    // instantaneous velocity (px/s) for the motion-blur streak
+    const d = bezD(p, t), dtdu = K * Math.exp(-K * u) / KD;
+    let vx = d[0] * W, vy = d[1] * H;
+    const len = Math.hypot(vx, vy) || 1, speed = len * dtdu / cfg.dur;
+    vx /= len; vy /= len;
+    const rx = W * 0.012 * cfg.size * (1 + 0.45 * z), ry = rx * 0.42;
+    const step = speed * 0.0045;
+    for (let i = 7; i >= 1; i--) {
+      ctx.globalAlpha = 0.34 * (1 - i / 8);
+      ctx.fillStyle = '#e8e8e8';
+      ctx.beginPath(); ctx.ellipse(X - vx * step * i, Y - vy * step * i, rx, ry, 0, 0, 6.2832); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#f2f2f2';
+    ctx.beginPath(); ctx.ellipse(X, Y, rx, ry, 0, 0, 6.2832); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.ellipse(X, Y - ry * 0.45, rx * 0.55, ry * 0.5, 0, 0, 6.2832); ctx.fill();
+    ctx.fillStyle = '#9c9c9c';
+    ctx.beginPath(); ctx.ellipse(X, Y + ry * 0.35, rx * 0.95, ry * 0.45, 0, 0, Math.PI); ctx.fill();
+  }
+}
+
+// ---------- anaglyph compositing ----------
+function composite() {
+  const L = lctx.getImageData(0, 0, W, H).data, R = rctx.getImageData(0, 0, W, H).data, o = outImg.data;
+  const [lr, lg, lb, rr, rg, rb] = cfg.m, b = cfg.bias;
+  for (let i = 0, n = o.length; i < n; i += 4) {
+    const l = L[i + 1], r = R[i + 1];        // scenes are drawn in greys, so green = luminance
+    o[i] = l * lr + r * rr + b;              // Uint8ClampedArray clamps to 0..255
+    o[i + 1] = l * lg + r * rg + b;
+    o[i + 2] = l * lb + r * rb + b;
+  }
+  vctx.putImageData(outImg, 0, 0);
+}
+
+function resize() {
+  const dpr = window.devicePixelRatio || 1;
+  W = Math.max(320, Math.min(1280, Math.round(innerWidth * dpr)));
+  H = Math.max(180, Math.round(W * innerHeight / innerWidth));
+  S = W / 1280;
+  for (const c of [view, leftCanvas, rightCanvas]) { c.width = W; c.height = H; }
+  outImg = vctx.createImageData(W, H);
+  const o = outImg.data;
+  for (let i = 3; i < o.length; i += 4) o[i] = 255;
+}
+
+// ---------- main loop ----------
+let frames = 0, fpsT = performance.now();
+function frame(now) {
+  clays = clays.filter(c => (now - c.t0) / 1000 / cfg.dur < 1);
+  if (clays.length) idleSince = now;
+  else if (cfg.loop && now - idleSince >= cfg.delay * 1000) pull();
+
+  drawEye(lctx, 1, now);
+  drawEye(rctx, -1, now);
+  composite();
+
+  if (clays.length) {
+    const c = clays[0], z = zAt(drag(Math.min(1, (now - c.t0) / 1000 / cfg.dur)));
+    $('hudZ').textContent = (z >= 0 ? '+' : '') + z.toFixed(2);
+  } else $('hudZ').textContent = '—';
+
+  frames++;
+  if (now - fpsT >= 500) { $('fps').textContent = Math.round(frames * 1000 / (now - fpsT)); frames = 0; fpsT = now; }
+  requestAnimationFrame(frame);
+}
+
+// ---------- UI wiring ----------
+let toastT;
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 1400);
+}
+function setVal(id, v) { $(id).value = v; $(id).dispatchEvent(new Event('input', {bubbles: true})); }
+
+document.addEventListener('input', e => {
+  readUI();
+  const el = e.target;
+  if (el.type === 'checkbox' && e.isTrusted) toast(el.parentElement.textContent.trim() + (el.checked ? ' ON' : ' OFF'));
+  if (el.id === 'mode' && e.isTrusted) toast('Mode: ' + MODE_NAMES[cfg.mode]);
+});
+
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('.pane').forEach(x => x.classList.toggle('on', x.id === b.dataset.tab));
+});
+document.querySelectorAll('#presets .pre').forEach(b => b.onclick = () => {
+  setVal('mult', b.dataset.m);
+  toast(b.firstChild.textContent.trim() + ' · ' + cfg.dur.toFixed(2) + ' s crossing');
+});
+const CAL = {
+  std:   {lR: 100, lG: 0,   lB: 0,   rR: 0,   rG: 100, rB: 100, bias: 0, name: 'Standard Red/Cyan'},
+  ghost: {lR: 100, lG: -12, lB: -12, rR: -18, rG: 100, rB: 100, bias: 6, name: 'Ghost Cancel'},
+  zero:  {lR: 0,   lG: 0,   lB: 0,   rR: 0,   rG: 0,   rB: 0,   bias: 0, name: 'All channels reset to 0%'}
+};
+document.querySelectorAll('[data-cal]').forEach(b => b.onclick = () => {
+  const c = CAL[b.dataset.cal];
+  for (const k in c) if (k !== 'name') setVal(k, c[k]);
+  toast(c.name);
+});
+
+function toggleDrawer() {
+  const shut = $('drawer').classList.toggle('shut');
+  $('btnDrawer').textContent = shut ? 'Controls' : 'Hide';
+}
+function toggleGuides() {
+  $('guides').checked = !$('guides').checked;
+  $('guides').dispatchEvent(new Event('input', {bubbles: true}));
+  toast('Dry-Fire Poster Guides ' + ($('guides').checked ? 'ON' : 'OFF'));
+}
+async function fullscreen() {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  } catch (err) { toast('Fullscreen is not available here'); }
+}
+$('btnPull').onclick = pull;
+$('btnFull').onclick = fullscreen;
+$('btnDrawer').onclick = toggleDrawer;
+view.addEventListener('pointerdown', pull);
+
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const tag = e.target.tagName;
+  if (e.code === 'Space') { e.preventDefault(); pull(); return; }
+  if (tag === 'SELECT') return;
+  const k = e.key.toLowerCase();
+  if (k === 'g') toggleGuides();
+  else if (k === 'h') toggleDrawer();
+  else if (k === 'f') fullscreen();
+});
+addEventListener('resize', resize);
+
+if (innerWidth < 700) toggleDrawer();   // start with a clear view on small screens
+readUI();
+resize();
+idleSince = performance.now() - 1e6;
+requestAnimationFrame(frame);
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
