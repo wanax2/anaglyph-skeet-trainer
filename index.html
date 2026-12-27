@@ -16,7 +16,7 @@ button,select,input{font:inherit;color:inherit}
 <body>
 
 <style>
-#stage{position:fixed;inset:0;width:100vw;height:100dvh;display:block;background:var(--bg);touch-action:manipulation}
+#stage{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:block;background:var(--bg);touch-action:manipulation}
 #hud{position:fixed;top:12px;left:12px;z-index:5;background:rgba(11,16,23,.78);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:12px;line-height:1.5;letter-spacing:.04em;pointer-events:none}
 #hud b{color:var(--acc);font-weight:600}
 #quick{position:fixed;top:12px;right:12px;z-index:7;display:flex;gap:8px}
@@ -25,7 +25,7 @@ button,select,input{font:inherit;color:inherit}
 .qb.pull{background:var(--hot);border-color:var(--hot);color:#1a0505}
 </style>
 <canvas id="stage"></canvas>
-<div id="hud"><div>MODE <b id="hudMode">HIGH HOUSE</b></div><div>Z-DEPTH <b id="hudZ">—</b></div><div id="hudDrill" hidden></div></div>
+<div id="hud"><div>MODE <b id="hudMode">HIGH HOUSE</b></div><div>Z-DEPTH <b id="hudZ">—</b></div><div id="hudLead" hidden>LEAD <b id="hudLeadV">—</b></div><div id="hudDrill" hidden></div></div>
 <div id="quick">
   <button class="qb pull" id="btnPull">PULL</button>
   <button class="qb" id="btnFull">Fullscreen</button>
@@ -79,7 +79,20 @@ input[type=range]{width:100%;accent-color:var(--acc);position:relative;z-index:1
         <option value="teal">Springing teal (vertical)</option>
         <option value="crosser">High crosser</option>
         <option value="incomer">Incomer</option>
+        <option value="custom">Custom target</option>
       </select>
+    </div>
+    <div id="customBox" hidden>
+      <h3>Custom target</h3>
+      <div class="row"><div class="lab"><span>Trap position</span><output id="ocX"></output></div><div class="bip"><input type="range" id="cX" min="-45" max="45" step="1" value="-20"></div></div>
+      <div class="row"><div class="lab"><span>Trap distance out</span><output id="ocZ"></output></div><input type="range" id="cZ" min="0" max="70" step="1" value="25"></div>
+      <div class="row"><div class="lab"><span>Trap height</span><output id="ocH"></output></div><input type="range" id="cH" min="0" max="40" step="1" value="6"></div>
+      <div class="row"><div class="lab"><span>Direction (0° away, 90° right)</span><output id="ocAz"></output></div><div class="bip"><input type="range" id="cAz" min="-180" max="180" step="5" value="80"></div></div>
+      <div class="row"><div class="lab"><span>Elevation</span><output id="ocEl"></output></div><input type="range" id="cEl" min="0" max="85" step="1" value="22"></div>
+      <div class="row"><div class="lab"><span>Launch speed</span><output id="ocV"></output></div><input type="range" id="cV" min="20" max="80" step="1" value="48"></div>
+      <div class="row"><input type="text" id="cName" maxlength="40" placeholder="Name this target" aria-label="Target name" style="width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px"></div>
+      <div class="row grid2"><button class="pre" id="cSave" style="text-align:center">Save target</button><button class="pre" id="cDelete" style="text-align:center">Delete saved</button></div>
+      <div class="row"><select id="cSaved" aria-label="Saved targets"></select></div>
     </div>
     <div class="row">
       <div class="lab"><span>View / station</span></div>
@@ -169,8 +182,36 @@ input[type=range]{width:100%;accent-color:var(--acc);position:relative;z-index:1
       <input type="range" id="vary" min="0" max="100" step="5" value="0">
     </div>
 
+    <h3>Shooting</h3>
+    <label class="chk"><input type="checkbox" id="lead"> Lead trainer</label>
+    <div class="row">
+      <div class="lab"><span>Shot muzzle speed</span><output id="oShot"></output></div>
+      <input type="range" id="shot" min="1100" max="1400" step="5" value="1200">
+    </div>
+    <label class="chk"><input type="checkbox" id="sound" checked> Sound</label>
+    <p style="font-size:11.5px;color:var(--dim);margin:0 0 14px">Tap a flying bird to break it. With the lead trainer on, tap the lead point instead.</p>
+
     <h3>Display</h3>
     <label class="chk"><input type="checkbox" id="flat"> 2D mode (no glasses)</label>
+    <div class="row">
+      <div class="lab"><span>Background</span></div>
+      <select id="bg">
+        <option value="night">Night range (dark)</option>
+        <option value="clear">Clear sky</option>
+        <option value="overcast">Overcast</option>
+        <option value="trees">Treeline</option>
+      </select>
+    </div>
+    <div class="row">
+      <div class="lab"><span>Clay colour</span></div>
+      <select id="clayc">
+        <option value="auto">Auto (best contrast)</option>
+        <option value="orange">Orange</option>
+        <option value="black">Black</option>
+        <option value="white">White</option>
+        <option value="green">Green</option>
+      </select>
+    </div>
     <div class="row">
       <div class="lab"><span>3D depth (disparity)</span><output id="oDisp"></output></div>
       <div class="bip"><input type="range" id="disp" min="-45" max="45" step="1" value="18"></div>
@@ -182,6 +223,7 @@ input[type=range]{width:100%;accent-color:var(--acc);position:relative;z-index:1
     <label class="chk"><input type="checkbox" id="guides" checked> Dry-Fire Poster Guides</label>
     <label class="chk"><input type="checkbox" id="grid" checked> 3D Range Horizon &amp; Grid</label>
     <label class="chk"><input type="checkbox" id="trail" checked> Motion Trail Arc</label>
+    <div class="row" style="margin-top:14px"><button class="pre" id="btnReset" style="width:100%;text-align:center">Reset all settings</button></div>
   </div>
 
   <div class="pane" id="p2">
@@ -228,6 +270,8 @@ input[type=range]{width:100%;accent-color:var(--acc);position:relative;z-index:1
 </div>
 
 <script>
+// Wrapped in a function so no top-level name can clash with element ids or window properties (Safari refuses to load the script if one does).
+(() => {
 const $ = id => document.getElementById(id);
 const view = document.querySelector('canvas'), vctx = view.getContext('2d');
 const leftCanvas = document.createElement('canvas'), rightCanvas = document.createElement('canvas');
@@ -244,7 +288,7 @@ const pct = v => (v > 0 ? '+' : '') + v + '%';
 // ---------- settings (read from the controls) ----------
 const cfg = {};
 const MODE_NAMES = {high: 'HIGH HOUSE', low: 'LOW HOUSE', doubles: 'DOUBLES', random: 'AUTO-RANDOM'};
-const PRES = {skeet: 'SKEET', trap: 'TRAP', rabbit: 'RABBIT', teal: 'TEAL', crosser: 'CROSSER', incomer: 'INCOMER'};
+const PRES = {custom: 'CUSTOM', skeet: 'SKEET', trap: 'TRAP', rabbit: 'RABBIT', teal: 'TEAL', crosser: 'CROSSER', incomer: 'INCOMER'};
 const TYPE_SCALE = {std: 1, midi: 0.83, mini: 0.56, battue: 1};
 
 function readUI() {
@@ -260,6 +304,13 @@ function readUI() {
   cfg.wind = +$('wind').value;
   cfg.vary = +$('vary').value / 100;
   cfg.flat = $('flat').checked;
+  cfg.bg = $('bg').value;
+  cfg.clayc = $('clayc').value;
+  cfg.sound = $('sound').checked;
+  cfg.lead = $('lead').checked;
+  cfg.shot = +$('shot').value;
+  cfg.cX = +$('cX').value; cfg.cZ = +$('cZ').value; cfg.cH = +$('cH').value;
+  cfg.cAz = +$('cAz').value; cfg.cEl = +$('cEl').value; cfg.cV = +$('cV').value;
   cfg.disp = +$('disp').value;
   cfg.size = +$('size').value;
   cfg.guides = $('guides').checked;
@@ -271,6 +322,16 @@ function readUI() {
 
   const skeet = cfg.pres === 'skeet';
   $('view').disabled = !skeet; $('mode').disabled = !skeet;
+  $('customBox').hidden = cfg.pres !== 'custom';
+  $('oShot').textContent = cfg.shot + ' ft/s';
+  $('ocX').textContent = (cfg.cX > 0 ? cfg.cX + ' yd right' : cfg.cX < 0 ? -cfg.cX + ' yd left' : 'Centre');
+  $('ocZ').textContent = cfg.cZ + ' yd';
+  $('ocH').textContent = cfg.cH + ' ft';
+  $('ocAz').textContent = cfg.cAz + '°';
+  $('ocEl').textContent = cfg.cEl + '°';
+  $('ocV').textContent = cfg.cV + ' mph';
+  $('hudLead').hidden = !cfg.lead;
+  setTheme();
   $('oDelay').textContent = cfg.delay.toFixed(1) + ' s';
   $('oMult').textContent = cfg.mult.toFixed(2) + '×';
   $('oWind').textContent = cfg.wind ? cfg.wind + ' mph' : 'Calm';
@@ -335,7 +396,8 @@ const CLAY = {
   std:    {m: 0.105, d: 0.110},
   midi:   {m: 0.075, d: 0.090},
   mini:   {m: 0.035, d: 0.060},
-  battue: {m: 0.085, d: 0.110, lift: 0.5}
+  battue: {m: 0.085, d: 0.110, lift: 0.5},
+  frag:   {m: 0.012, d: 0.035, lift: 0, cd: 0.6}
 };
 // Simulate from p0 with speed v0 (m/s), elevation el and azimuth az (rad; az 0 = +z, positive toward +x).
 // opts: wind {x,z} m/s, clay type, normal (fixed disc normal; default = launched flat along the velocity), tmax, floor.
@@ -353,7 +415,7 @@ function fly(p0, v0, el, az, opts) {
     const ux = rx / sp, uy = ry / sp, uz = rz / sp;
     const sa = clamp(-(n[0] * ux + n[1] * uy + n[2] * uz), -1, 1);            // sin(angle of attack)
     const cl = liftK * (AERO.CL0 + AERO.CLA * Math.max(-AERO.STALL, Math.min(AERO.STALL, Math.asin(sa))));
-    const ci = cl - liftK * AERO.CL0, cd = AERO.CD0 + AERO.KI * ci * ci;
+    const ci = cl - liftK * AERO.CL0, cd = (c.cd || AERO.CD0) + AERO.KI * ci * ci;
     let lx = n[0] + sa * ux, ly = n[1] + sa * uy, lz = n[2] + sa * uz;  // disc normal with the along-flow part removed
     const ll = Math.hypot(lx, ly, lz) || 1; lx /= ll; ly /= ll; lz /= ll;
     const q = kq * sp * sp;
@@ -427,7 +489,7 @@ function trackPath(tr, o, limit, extra) {               // wrap a simulated traj
     const f = clamp(u, 0, 1) * (n - 1), i = Math.min(n - 2, Math.floor(f)), k = f - i, a = pts[i], b = pts[i + 1];
     return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
   };
-  return Object.assign({pts, n, T, at, shape: 'std', uHold: 0.12}, extra);
+  return Object.assign({pts, n, T, at, world: at, shape: 'std', uHold: 0.12}, extra);
 }
 function skeetSim(h, live) {
   const o = HOUSE[h], L = LAUNCH[h], v = live ? cfg.vary : 0;
@@ -448,7 +510,7 @@ function posterPath(h, live) {
   const s = skeetSim(h, true), p = trackPath(s.tr, s.o, cfg.fov ? WINDOW : 0), nom = nominal[h], b = POSTER[h];
   const dir = [Math.sin(nom.az), Math.cos(nom.az)];
   return {
-    poster: true, house: h, shape: 'std', T: p.T, v0: s.v0, pts: p.pts, n: p.n,
+    poster: true, house: h, shape: 'std', T: p.T, v0: s.v0, pts: p.pts, n: p.n, world: p.at,
     at(u) {                                             // real timing and deviations, drawn on the poster arc
       const w = p.at(u), rx = w[0] - s.o[0], rz = w[2] - s.o[2];
       const along = rx * dir[0] + rz * dir[1], side = rx * dir[1] - rz * dir[0];
@@ -469,7 +531,14 @@ function buildNominal() {
     nominal[h] = {tr: s.tr, az: s.az, step, h: hgt};
   }
 }
+function customPath(live) {                              // the user's own target, from the editor sliders (yards, feet, mph, degrees)
+  const o = [cfg.cX * 0.9144, Math.max(0.1, cfg.cH * 0.3048), cfg.cZ * 0.9144], v = live ? cfg.vary : 0;
+  const v0 = cfg.cV * 0.447 * (1 + rnd() * 0.05 * v);
+  const tr = fly(o, v0, cfg.cEl * Math.PI / 180 + rnd() * 0.03 * v, cfg.cAz * Math.PI / 180 + rnd() * 0.05 * v, {wind: live ? wind : null, type: cfg.ttype});
+  return trackPath(tr, o, 0, {v0});
+}
 function sportingPath(kind) {
+  if (kind === 'custom') return customPath(true);
   const v = cfg.vary, side = pick([-1, 1]), L = LAUNCH[kind], opt = {wind, type: cfg.ttype};
   const v0 = L ? L.v * (1 + rnd() * 0.05 * v) : 0, el = L ? L.el + rnd() * 0.03 * v : 0;
   if (kind === 'trap') {
@@ -513,8 +582,11 @@ function rebuildGuides() {
       tele = {v0: ref.v0, T: ref.T};
     }
   } else {
-    if (!guidePaths.length || guidePaths[0].house) guidePaths = [];
-    if (!clays.length) tele = {v0: LAUNCH[cfg.pres] ? LAUNCH[cfg.pres].v : 16.5, T: guidePaths.length ? guidePaths[0].T : 0};
+    if (cfg.pres === 'custom') guidePaths = [customPath(false)];
+    else if (!guidePaths.length || guidePaths[0].house || guidePaths[0].custom) guidePaths = [];
+    if (guidePaths.length && cfg.pres === 'custom') guidePaths[0].custom = true;
+    if (!clays.length) tele = cfg.pres === 'custom' ? {v0: guidePaths[0].v0, T: guidePaths[0].T}
+      : {v0: LAUNCH[cfg.pres] ? LAUNCH[cfg.pres].v : 16.5, T: guidePaths.length ? guidePaths[0].T : 0};
   }
 }
 function launch() {
@@ -529,16 +601,51 @@ function launch() {
     list = houses.map(h => cfg.poster ? posterPath(h, true) : skeetPath(h, true));
   } else {
     list = [sportingPath(cfg.pres)];
-    guidePaths = list;                                 // the guide shows the line of the bird just thrown
+    if (cfg.pres !== 'custom') guidePaths = list;      // the guide shows the line of the bird just thrown
   }
   clays = list.map(p => ({p, t0, dur: p.T / cfg.mult}));   // the speed multiplier is a playback rate; 1.00x is real time
   tele = {v0: list[0].v0, T: list[0].T};
   showTele();
+  sClunk();
 }
 
 // ---------- drawing ----------
-const PAL3D = {clay: '#f2f2f2', top: '#ffffff', under: '#9c9c9c', ghost: '#e8e8e8'};
-const PAL2D = {clay: '#ff7a1a', top: '#ffab5e', under: '#b8430a', ghost: '#ff8f3d'};
+// Backgrounds and clay colours. Anaglyph mode draws in greys (luminance); 2D mode uses the colour set.
+const BG = {
+  night:    {sky: ['#060606', '#161616'], ground: '#0a0a0a', line: '#2e2e2e', house: '#222222', hole: '#000000', guide: '#5a5a5a', label: '#9a9a9a', trail: '#484848', lead: '#d8d8d8',
+             c: {sky: ['#04060c', '#131a28'], ground: '#090d0a', line: '#25322a', house: '#1c232b', lead: '#22d3ee'}},
+  clear:    {bright: 1, sky: ['#7e7e7e', '#c2c2c2'], ground: '#474747', line: '#383838', house: '#2a2a2a', hole: '#0a0a0a', guide: '#3a3a3a', label: '#1a1a1a', trail: '#5a5a5a', lead: '#000000',
+             c: {sky: ['#3a80d2', '#bfdcf4'], ground: '#4b783d', line: '#3c6431', house: '#6b5a48', lead: '#b00020'}},
+  overcast: {bright: 1, sky: ['#a4a4a4', '#c8c8c8'], ground: '#4e4e4e', line: '#3f3f3f', house: '#2c2c2c', hole: '#0a0a0a', guide: '#3a3a3a', label: '#1a1a1a', trail: '#5e5e5e', lead: '#000000',
+             c: {sky: ['#a7aeb5', '#d2d7db'], ground: '#5a6853', line: '#4a5744', house: '#5c5148', lead: '#b00020'}},
+  trees:    {bright: 1, trees: '#2b2b2b', sky: ['#7e7e7e', '#c2c2c2'], ground: '#474747', line: '#383838', house: '#2a2a2a', hole: '#0a0a0a', guide: '#3a3a3a', label: '#1a1a1a', trail: '#5a5a5a', lead: '#000000',
+             c: {trees: '#1f4022', sky: ['#3a80d2', '#bfdcf4'], ground: '#4b783d', line: '#3c6431', house: '#6b5a48', lead: '#b00020'}}
+};
+const CLAYC = {                                         // [body, dome, underside]
+  orange: {g: ['#b4b4b4', '#d4d4d4', '#707070'], c: ['#ff7a1a', '#ffab5e', '#b8430a']},
+  black:  {g: ['#141414', '#383838', '#000000'], c: ['#1a1a1a', '#474747', '#000000']},
+  white:  {g: ['#f2f2f2', '#ffffff', '#9c9c9c'], c: ['#f4f4f4', '#ffffff', '#b9b9b9']},
+  green:  {g: ['#9c9c9c', '#bfbfbf', '#5c5c5c'], c: ['#3ddc5a', '#8af59d', '#1f8a36']}
+};
+let TH = null;
+function setTheme() {
+  const b = BG[cfg.bg] || BG.night;
+  TH = cfg.flat ? Object.assign({}, b, b.c) : b;
+  let k = cfg.clayc;
+  if (k === 'auto') k = cfg.flat ? 'orange' : b.bright ? 'black' : 'white';   // best contrast for the mode and background
+  const col = CLAYC[k][cfg.flat ? 'c' : 'g'];
+  TH.clay = {clay: col[0], top: col[1], under: col[2], ghost: col[0]};
+}
+function treeline(ctx, hy, yaw, fpx, k, shift) {        // irregular canopy along the horizon, fixed to compass direction
+  ctx.fillStyle = TH.trees;
+  ctx.beginPath(); ctx.moveTo(0, hy + 1);
+  for (let x = 0; x <= W + 4; x += 4) {
+    const az = yaw + Math.atan((x - shift - W / 2) / fpx);
+    const n = 0.55 + 0.2 * Math.sin(az * 23) + 0.15 * Math.sin(az * 57 + 1.3) + 0.1 * Math.sin(az * 131 + 0.7);
+    ctx.lineTo(x, hy - fpx * k * n);
+  }
+  ctx.lineTo(W, hy + 1); ctx.closePath(); ctx.fill();
+}
 
 function line3(ctx, a, b, dx) {
   let ca = camSpace(a), cb = camSpace(b);
@@ -558,12 +665,14 @@ function quad3(ctx, pts, dx) {
 
 const HORIZON = 0.82;
 function posterBackdrop(ctx, dx) {
-  const g = ctx.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, '#060606'); g.addColorStop(HORIZON, '#141414'); g.addColorStop(HORIZON + 0.001, '#0c0c0c'); g.addColorStop(1, '#050505');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const g = ctx.createLinearGradient(0, 0, 0, HORIZON * H);
+  g.addColorStop(0, TH.sky[0]); g.addColorStop(1, TH.sky[1]);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, HORIZON * H);
+  if (TH.trees) treeline(ctx, HORIZON * H, 0, W * 0.9, 0.07, dx(-0.5));
+  ctx.fillStyle = TH.ground; ctx.fillRect(0, HORIZON * H, W, H);
   if (!cfg.grid) return;
   const hy = HORIZON * H;
-  ctx.strokeStyle = '#2e2e2e'; ctx.lineWidth = Math.max(1, S);
+  ctx.strokeStyle = TH.line; ctx.lineWidth = Math.max(1, S);
   ctx.beginPath();
   ctx.moveTo(0, hy); ctx.lineTo(W, hy);
   for (let i = 1; i <= 6; i++) {
@@ -575,33 +684,34 @@ function posterBackdrop(ctx, dx) {
     ctx.lineTo(W * 0.5 + i * W * 0.14 + dx(0.35), H);
   }
   ctx.stroke();
-  ctx.fillStyle = '#1f1f1f';
+  ctx.fillStyle = TH.house;
   ctx.fillRect(0, 0.17 * H, 0.05 * W, (HORIZON - 0.17) * H);
   ctx.fillRect(0.95 * W, 0.68 * H, 0.05 * W, (HORIZON - 0.68) * H);
-  ctx.fillStyle = '#000';
+  ctx.fillStyle = TH.hole;
   ctx.fillRect(0.032 * W, 0.225 * H, 0.018 * W, 0.03 * H);
   ctx.fillRect(0.95 * W, 0.745 * H, 0.018 * W, 0.03 * H);
 }
 function worldBackdrop(ctx, dx) {
   const hy = clamp(H / 2 + cam.f * W * Math.tan(cam.pitch), 0, H);
   const g = ctx.createLinearGradient(0, 0, 0, hy || 1);
-  g.addColorStop(0, '#060606'); g.addColorStop(1, '#161616');
+  g.addColorStop(0, TH.sky[0]); g.addColorStop(1, TH.sky[1]);
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, hy);
-  ctx.fillStyle = '#0a0a0a'; ctx.fillRect(0, hy, W, H - hy);
+  if (TH.trees) treeline(ctx, hy, Math.atan2(cam.f3[0], cam.f3[2]), cam.f * W, 0.15, dx(-0.5));
+  ctx.fillStyle = TH.ground; ctx.fillRect(0, hy, W, H - hy);
   if (!cfg.grid) return;
-  ctx.strokeStyle = '#2e2e2e'; ctx.lineWidth = Math.max(1, S);
+  ctx.strokeStyle = TH.line; ctx.lineWidth = Math.max(1, S);
   ctx.beginPath();
   ctx.moveTo(0, hy); ctx.lineTo(W, hy);
   for (let x = -48; x <= 48; x += 6) line3(ctx, [x, 0, -24], [x, 0, 78], dx);
   for (let z = -24; z <= 78; z += 6) line3(ctx, [-48, 0, z], [48, 0, z], dx);
   ctx.stroke();
-  ctx.fillStyle = '#222';
+  ctx.fillStyle = TH.house;
   if (cfg.pres === 'skeet') {
     quad3(ctx, [[-19.3, 0, -7.5], [-19.3, 0, -3.5], [-19.3, 4.2, -3.5], [-19.3, 4.2, -7.5]], dx);
     quad3(ctx, [[-22, 0, -7.5], [-19.3, 0, -7.5], [-19.3, 4.2, -7.5], [-22, 4.2, -7.5]], dx);
     quad3(ctx, [[19.3, 0, -7.5], [19.3, 0, -3.5], [19.3, 2.3, -3.5], [19.3, 2.3, -7.5]], dx);
     quad3(ctx, [[19.3, 0, -7.5], [22, 0, -7.5], [22, 2.3, -7.5], [19.3, 2.3, -7.5]], dx);
-    ctx.fillStyle = '#000';
+    ctx.fillStyle = TH.hole;
     quad3(ctx, [[-19.3, 2.7, -6], [-19.3, 2.7, -5], [-19.3, 3.4, -5], [-19.3, 3.4, -6]], dx);
     quad3(ctx, [[19.3, 0.8, -5.2], [19.3, 0.8, -4.2], [19.3, 1.4, -4.2], [19.3, 1.4, -5.2]], dx);
   } else if (cfg.pres === 'trap') {
@@ -625,12 +735,13 @@ function drawClay(ctx, X, Y, rx, ry, pal, shape) {
   }
 }
 
-function drawScene(ctx, eye, now, pal) {
+function drawScene(ctx, eye, now) {
+  const pal = TH.clay;
   const dx = zp => eye * cfg.disp * S * zp * 0.5;
   if (cfg.poster) posterBackdrop(ctx, dx); else worldBackdrop(ctx, dx);
 
   if (cfg.guides) {
-    ctx.lineWidth = Math.max(1.5, 2 * S); ctx.strokeStyle = '#5a5a5a';
+    ctx.lineWidth = Math.max(1.5, 2 * S); ctx.strokeStyle = TH.guide;
     ctx.setLineDash([10 * S, 9 * S]);
     for (const p of guidePaths) {
       ctx.beginPath();
@@ -645,7 +756,7 @@ function drawScene(ctx, eye, now, pal) {
     }
     ctx.setLineDash([]);
     ctx.font = `600 ${Math.round(13 * S)}px ui-sans-serif,system-ui,sans-serif`;
-    ctx.textAlign = 'center'; ctx.fillStyle = '#9a9a9a'; ctx.strokeStyle = '#9a9a9a';
+    ctx.textAlign = 'center'; ctx.fillStyle = TH.label; ctx.strokeStyle = TH.label;
     for (const p of guidePaths) {
       const q = sample(p, p.uHold);
       if (!q) continue;
@@ -667,7 +778,6 @@ function drawScene(ctx, eye, now, pal) {
     }
   }
 
-  const tscale = TYPE_SCALE[cfg.ttype];
   for (const c of clays) {
     const u = (now - c.t0) / 1000 / c.dur;
     if (u < 0 || u >= 1) continue;
@@ -676,7 +786,7 @@ function drawScene(ctx, eye, now, pal) {
     const X = q.X + dx(q.zp), Y = q.Y;
 
     if (cfg.trail) {
-      ctx.strokeStyle = '#484848'; ctx.lineWidth = Math.max(1, 1.5 * S);
+      ctx.strokeStyle = TH.trail; ctx.lineWidth = Math.max(1, 1.5 * S);
       ctx.beginPath();
       const n = Math.max(2, Math.ceil(u * 40));
       let pen = false;
@@ -694,7 +804,7 @@ function drawScene(ctx, eye, now, pal) {
     let vx = q.X - q0.X, vy = q.Y - q0.Y;
     const len = Math.hypot(vx, vy) || 1, speed = len / (du * c.dur);
     vx /= len; vy /= len;
-    const rx = W * 0.012 * cfg.size * tscale * q.sc;
+    const rx = clayRx(q);
     let flat = 0.42;
     if (c.p.shape === 'rabbit') flat = 1;
     else if (c.p.shape === 'teal') flat = 0.8;
@@ -707,8 +817,123 @@ function drawScene(ctx, eye, now, pal) {
     }
     ctx.globalAlpha = 1;
     drawClay(ctx, X, Y, rx, ry, pal, c.p.shape);
+
+    if (cfg.lead) {                                    // where to point so the shot and the bird arrive together
+      const L = leadInfo(c, u), m = L && sample(c.p, L.u2);
+      if (m) {
+        const MX = m.X + dx(m.zp), r = 8 * S;
+        ctx.strokeStyle = TH.lead; ctx.fillStyle = TH.lead; ctx.lineWidth = Math.max(1, 1.5 * S);
+        ctx.beginPath();
+        ctx.moveTo(X, Y); ctx.lineTo(MX, m.Y);
+        ctx.moveTo(MX + r, m.Y); ctx.arc(MX, m.Y, r, 0, 6.2832);
+        ctx.moveTo(MX - r * 1.6, m.Y); ctx.lineTo(MX - r * 0.5, m.Y); ctx.moveTo(MX + r * 0.5, m.Y); ctx.lineTo(MX + r * 1.6, m.Y);
+        ctx.stroke();
+        ctx.font = `600 ${Math.round(12 * S)}px ui-sans-serif,system-ui,sans-serif`; ctx.textAlign = 'center';
+        ctx.fillText(L.ft.toFixed(1) + ' ft', MX, m.Y - r - 6 * S);
+      }
+    }
   }
+
+  for (const f of frags) {                             // pieces of a broken clay
+    const u = (now - f.t0) / 1000 / f.dur;
+    if (u < 0 || u >= 1) continue;
+    const q = sample(f.p, u);
+    if (!q) continue;
+    const r = clayRx(q) * f.size, a = f.spin * u * f.dur + f.ph;
+    ctx.fillStyle = pal.clay; ctx.globalAlpha = 1 - u * u;
+    ctx.beginPath();
+    for (let i = 0; i < 3; i++) {
+      const t = a + i * 2.094 + (i === 1 ? 0.5 : 0);
+      const x = q.X + dx(q.zp) + Math.cos(t) * r, y = q.Y + Math.sin(t) * r * 0.7;
+      i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+    }
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
 }
+
+// ---------- lead, breaks and fragments ----------
+const clayRx = q => W * 0.012 * cfg.size * TYPE_SCALE[cfg.ttype] * q.sc;
+const SHOT_K = 0.0251;                                  // shot slows with range: speed = muzzle / (1 + K * metres)
+const shotTime = d => (d + SHOT_K * d * d / 2) / (cfg.shot * 0.3048);
+function leadInfo(c, u) {
+  const p = c.p;
+  if (!p.world) return null;
+  const eye = cam ? cam.pos : stationPos(4), now = u * p.T, a = p.world(u);
+  let tau = 0.08, b = a;
+  for (let i = 0; i < 4; i++) {                        // the aim point is where the bird will be when the shot gets there
+    const u2 = (now + tau) / p.T;
+    if (u2 > 1) return null;
+    b = p.world(u2);
+    tau = shotTime(Math.hypot(b[0] - eye[0], b[1] - eye[1], b[2] - eye[2]));
+  }
+  const u2 = (now + tau) / p.T;
+  if (u2 > 1) return null;
+  return {u2, tau, ft: Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) * 3.28084};
+}
+let frags = [];
+function breakClay(c, now) {
+  const u = clamp((now - c.t0) / 1000 / c.dur, 0, 1), p = c.p, d = 0.01, t0 = now;
+  const u0 = Math.max(0, u - d), u1 = Math.min(1, u + d), span = (u1 - u0) * p.T;
+  for (let i = 0; i < 7; i++) {
+    let fp;
+    if (p.poster) {                                    // poster view: simple screen-space pieces
+      const a = p.at(u0), b = p.at(u1), o = p.at(u);
+      const vx = (b[0] - a[0]) / span * (0.5 + Math.random() * 0.6) + rnd() * 0.12, vy = (b[1] - a[1]) / span * (0.5 + Math.random() * 0.6) + rnd() * 0.12;
+      fp = {poster: true, T: 1.4, at: uu => { const t = uu * 1.4; return [o[0] + vx * t, o[1] + vy * t + 0.2 * t * t, o[2]]; }};
+    } else {                                           // elsewhere: each piece flies on under the same physics
+      const a = p.world(u0), b = p.world(u1), o = p.world(u), k = 0.55 + Math.random() * 0.5;
+      const v = [(b[0] - a[0]) / span * k + rnd() * 3.5, (b[1] - a[1]) / span * k + rnd() * 3.5, (b[2] - a[2]) / span * k + rnd() * 3.5];
+      const sp = Math.hypot(v[0], v[1], v[2]) || 1;
+      fp = trackPath(fly(o, sp, Math.asin(clamp(v[1] / sp, -1, 1)), Math.atan2(v[0], v[2]), {wind, type: 'frag', tmax: 3}), o, 0);
+    }
+    frags.push({p: fp, t0, dur: fp.T / cfg.mult, size: 0.3 + Math.random() * 0.35, spin: rnd() * 14, ph: Math.random() * 6});
+  }
+  clays = clays.filter(x => x !== c);
+  sCrack();
+}
+function shootAt(px, py, now) {                        // a tap is a shot: it must land on the bird, or on the lead point when the lead trainer is on
+  let best = null, bd = 1e9;
+  for (const c of clays) {
+    const u = (now - c.t0) / 1000 / c.dur;
+    if (u < 0 || u >= 1) continue;
+    const q = sample(c.p, u);
+    if (!q) continue;
+    const L = cfg.lead ? leadInfo(c, u) : null, m = L ? sample(c.p, L.u2) : null, t = m || q;
+    const d = Math.hypot(px - t.X, py - t.Y), reach = Math.max(clayRx(q) * 3, 34 * S);
+    if (d <= reach && d < bd) { best = c; bd = d; }
+  }
+  if (best) { breakClay(best, now); toast('Break'); }
+  return !!best;
+}
+
+// ---------- sound ----------
+let actx = null;
+function wakeAudio() {                                 // browsers only allow audio to start from a tap or key press
+  if (!cfg.sound) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+  } catch (e) { actx = null; }
+}
+const audioOn = () => cfg.sound && actx && actx.state !== 'closed';
+function noise(dur, kind, freq, gain) {
+  const n = Math.ceil(actx.sampleRate * dur), buf = actx.createBuffer(1, n, actx.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2;
+  const src = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
+  src.buffer = buf; f.type = kind; f.frequency.value = freq; g.gain.value = gain;
+  src.connect(f).connect(g).connect(actx.destination); src.start();
+}
+function tone(f0, f1, dur, gain) {
+  const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime;
+  o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g).connect(actx.destination); o.start(t); o.stop(t + dur);
+}
+function sClunk() { if (audioOn()) { noise(0.09, 'lowpass', 900, 0.5); tone(120, 55, 0.13, 0.5); } }      // trap arm
+function sCrack() { if (audioOn()) { noise(0.06, 'highpass', 1800, 0.7); noise(0.22, 'bandpass', 700, 0.25); } }   // breaking clay
+function sBeep() { if (audioOn()) tone(880, 860, 0.09, 0.2); }                                           // next-target cue
+
 
 // ---------- anaglyph compositing ----------
 function composite() {
@@ -811,6 +1036,7 @@ function drillTick(now) {
     if (drill.i >= drill.steps.length) { endDrill(true); return; }
     drill.phase = 'wait'; drill.nextAt = now + cfg.delay * 1000;
     toast('Next: ' + drill.steps[drill.i].label);
+    sBeep();
     drillHud();
   } else if (drill.phase === 'wait' && now >= drill.nextAt) {
     const s = drill.steps[drill.i];
@@ -835,10 +1061,11 @@ function frame(now) {
   else if (clays.length) idleSince = now;
   else if (cfg.loop && now - idleSince >= cfg.delay * 1000) launch();
 
-  if (cfg.flat) drawScene(vctx, 0, now, PAL2D);
+  frags = frags.filter(f => (now - f.t0) / 1000 / f.dur < 1);
+  if (cfg.flat) drawScene(vctx, 0, now);
   else {
-    drawScene(lctx, 1, now, PAL3D);
-    drawScene(rctx, -1, now, PAL3D);
+    drawScene(lctx, 1, now);
+    drawScene(rctx, -1, now);
     composite();
   }
 
@@ -851,6 +1078,10 @@ function frame(now) {
       showTele(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / DT * 3.28084);
     }
   } else if (frames === 0) showTele();
+  if (cfg.lead) {
+    const c = clays[0], L = c && leadInfo(c, clamp((now - c.t0) / 1000 / c.dur, 0, 1));
+    $('hudLeadV').textContent = L ? L.ft.toFixed(1) + ' FT' : '—';
+  }
   $('hudZ').textContent = z === null ? '—' : (z >= 0 ? '+' : '') + z.toFixed(2);
 
   frames++;
@@ -868,7 +1099,7 @@ function setVal(id, v) { $(id).value = v; $(id).dispatchEvent(new Event('input',
 
 document.addEventListener('input', e => {
   const el = e.target;
-  if (['pres', 'view', 'mode'].includes(el.id)) clays = [];
+  if (['pres', 'view', 'mode'].includes(el.id)) { clays = []; frags = []; }
   readUI();
   if (['pres', 'view', 'mode'].includes(el.id)) { clays = []; idleSince = performance.now() - 1e6; }
   if (!e.isTrusted) return;
@@ -916,7 +1147,13 @@ $('btnDrawer').onclick = toggleDrawer;
 $('btnDrill').onclick = () => drill ? endDrill(false) : startDrill($('drillKind').value);
 $('sumClose').onclick = () => $('sum').classList.remove('on');
 $('sumAgain').onclick = () => startDrill($('sum').dataset.kind);
-view.addEventListener('pointerdown', pull);
+view.addEventListener('pointerdown', e => {
+  const now = performance.now(), flying = clays.some(c => now >= c.t0);
+  if (!flying) { pull(); return; }                     // nothing in the air: a tap calls for the bird
+  const r = view.getBoundingClientRect();
+  shootAt((e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height, now);
+});
+for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, wakeAudio, true);
 
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -931,11 +1168,69 @@ addEventListener('keydown', e => {
 });
 addEventListener('resize', resize);
 
+// Saved settings: every control's value is kept in this browser and restored on the next visit.
+const STORE = 'skeetTrainer.settings.v1', STORE_T = 'skeetTrainer.targets.v1';
+const fields = [...document.querySelectorAll('#drawer input, #drawer select')].filter(e => e.id && !['cName', 'cSaved'].includes(e.id));
+const valOf = e => e.type === 'checkbox' ? e.checked : e.value;
+const setOf = (e, v) => { if (e.type === 'checkbox') e.checked = !!v; else e.value = v; };
+const defaults = Object.fromEntries(fields.map(e => [e.id, valOf(e)]));
+function saveSettings() {
+  const o = Object.fromEntries(fields.map(e => [e.id, valOf(e)]));
+  if (drill) Object.assign(o, drill.saved);            // a running drill changes these temporarily
+  try { localStorage.setItem(STORE, JSON.stringify(o)); } catch (e) {}
+}
+try {
+  const o = JSON.parse(localStorage.getItem(STORE) || '{}');
+  for (const e of fields) if (e.id in o) { setOf(e, o[e.id]); if (e.tagName === 'SELECT' && e.selectedIndex < 0) setOf(e, defaults[e.id]); }
+} catch (e) {}
+document.addEventListener('input', saveSettings);
+$('btnReset').onclick = () => {
+  if (drill) endDrill(false);
+  for (const e of fields) setOf(e, defaults[e.id]);
+  clays = []; frags = [];
+  readUI(); saveSettings();
+  toast('Settings reset');
+};
+
+let targets = {};
+try { targets = JSON.parse(localStorage.getItem(STORE_T) || '{}') || {}; } catch (e) {}
+const C_IDS = ['cX', 'cZ', 'cH', 'cAz', 'cEl', 'cV'];
+function listTargets(sel) {
+  const s = $('cSaved'); s.innerHTML = '';
+  s.add(new Option('Saved targets…', ''));
+  for (const k of Object.keys(targets).sort()) s.add(new Option(k, k));
+  s.value = sel && targets[sel] ? sel : '';
+}
+function storeTargets() { try { localStorage.setItem(STORE_T, JSON.stringify(targets)); } catch (e) {} }
+$('cSave').onclick = () => {
+  const name = $('cName').value.trim().slice(0, 40);
+  if (!name) { toast('Give the target a name first'); return; }
+  targets[name] = Object.fromEntries(C_IDS.map(id => [id, $(id).value]));
+  storeTargets(); listTargets(name); toast('Saved “' + name + '”');
+};
+$('cDelete').onclick = () => {
+  const k = $('cSaved').value;
+  if (!k) { toast('Pick a saved target to delete'); return; }
+  delete targets[k]; storeTargets(); listTargets(); toast('Deleted “' + k + '”');
+};
+$('cSaved').addEventListener('input', e => {
+  e.stopPropagation();                                 // not a setting; it only loads values into the sliders
+  const t = targets[$('cSaved').value];
+  if (!t) return;
+  for (const id of C_IDS) if (id in t) $(id).value = t[id];
+  $('cName').value = $('cSaved').value;
+  clays = []; readUI(); saveSettings();
+});
+$('cName').addEventListener('input', e => e.stopPropagation());
+$('cName').addEventListener('keydown', e => e.stopPropagation());
+listTargets();
+
 if (innerWidth < 700) toggleDrawer();   // start with a clear view on small screens
 readUI();
 resize();
 idleSince = performance.now() - 1e6;
 requestAnimationFrame(frame);
+})();
 </script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>
