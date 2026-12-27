@@ -134,19 +134,19 @@ input[type=range]{width:100%;accent-color:var(--acc);position:relative;z-index:1
     <div class="row grid2" id="presets">
       <button class="pre" data-m="0.35">Slow Practice<small>0.35×</small></button>
       <button class="pre" data-m="0.6">Intermediate<small>0.60×</small></button>
-      <button class="pre" data-m="1">Real Skeet<small>1.00× · 42 mph</small></button>
-      <button class="pre" data-m="1.19">Real Trap<small>1.19× · 45 mph</small></button>
-      <button class="pre" data-m="1.52" style="grid-column:span 2">Fast Sporting Clays<small>1.52× · 55 mph</small></button>
+      <button class="pre" data-m="1">Real Time<small>1.00×</small></button>
+      <button class="pre" data-m="1.19">Fast<small>1.19×</small></button>
+      <button class="pre" data-m="1.52" style="grid-column:span 2">Overspeed<small>1.52×</small></button>
     </div>
-    <label class="chk"><input type="checkbox" id="fov" checked> True FOV Timing</label>
+    <label class="chk"><input type="checkbox" id="fov" checked> True FOV (end at shooting boundary)</label>
     <div class="row">
-      <div class="lab"><span>Flight speed multiplier</span><output id="oMult"></output></div>
+      <div class="lab"><span>Playback speed</span><output id="oMult"></output></div>
       <input type="range" id="mult" min="0.2" max="2.5" step="0.01" value="1">
     </div>
     <div class="row tele">
       <div><b id="tMph">—</b><span>LAUNCH MPH</span></div>
-      <div><b id="tFps">—</b><span>VELOCITY FPS</span></div>
-      <div><b id="tSec">—</b><span>CROSSING s</span></div>
+      <div><b id="tFps">—</b><span>AIRSPEED FT/S</span></div>
+      <div><b id="tSec">—</b><span>FLIGHT s</span></div>
     </div>
 
     <h3>Conditions</h3>
@@ -239,34 +239,12 @@ let W = 0, H = 0, S = 1, outImg = null;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const rnd = () => Math.random() * 2 - 1;
 const pick = a => a[Math.floor(Math.random() * a.length)];
-const K = 1.25, KD = 1 - Math.exp(-K);
-const drag = u => (1 - Math.exp(-K * u)) / KD;        // fast out of the house, slowing across the arc
-function quad(x0, y0, x1, y1, x2, y2) {                // parabola through three points
-  return s => y0 * (s - x1) * (s - x2) / ((x0 - x1) * (x0 - x2))
-            + y1 * (s - x0) * (s - x2) / ((x1 - x0) * (x1 - x2))
-            + y2 * (s - x0) * (s - x1) / ((x2 - x0) * (x2 - x1));
-}
-const MPH = [[0.2, 8.4], [0.35, 14.7], [0.6, 25.2], [1, 42], [1.19, 45], [1.52, 55], [2.5, 90]];
-function mphFor(m) {
-  for (let i = 1; i < MPH.length; i++) if (m <= MPH[i][0]) {
-    const a = MPH[i - 1], b = MPH[i];
-    return a[1] + (b[1] - a[1]) * (m - a[0]) / (b[0] - a[0]);
-  }
-  return 90;
-}
 const pct = v => (v > 0 ? '+' : '') + v + '%';
 
 // ---------- settings (read from the controls) ----------
 const cfg = {};
 const MODE_NAMES = {high: 'HIGH HOUSE', low: 'LOW HOUSE', doubles: 'DOUBLES', random: 'AUTO-RANDOM'};
-const PRES = {
-  skeet:   {name: 'SKEET',    durF: 1},
-  trap:    {name: 'TRAP',     durF: 1.25},
-  rabbit:  {name: 'RABBIT',   durF: 1.7},
-  teal:    {name: 'TEAL',     durF: 2.1},
-  crosser: {name: 'CROSSER',  durF: 1.7},
-  incomer: {name: 'INCOMER',  durF: 2.3}
-};
+const PRES = {skeet: 'SKEET', trap: 'TRAP', rabbit: 'RABBIT', teal: 'TEAL', crosser: 'CROSSER', incomer: 'INCOMER'};
 const TYPE_SCALE = {std: 1, midi: 0.83, mini: 0.56, battue: 1};
 
 function readUI() {
@@ -289,7 +267,6 @@ function readUI() {
   cfg.trail = $('trail').checked;
   cfg.m = ['lR', 'lG', 'lB', 'rR', 'rG', 'rB'].map(id => +$(id).value / 100);
   cfg.bias = +$('bias').value * 1.28;
-  cfg.dur = (cfg.fov ? 1.25 : 2.10) / cfg.mult;
   cfg.poster = cfg.pres === 'skeet' && cfg.view === 'poster';
 
   const skeet = cfg.pres === 'skeet';
@@ -302,16 +279,13 @@ function readUI() {
   $('oSize').textContent = cfg.size.toFixed(2) + '×';
   for (const [o, i] of [['oLR', 'lR'], ['oLG', 'lG'], ['oLB', 'lB'], ['oRR', 'rR'], ['oRG', 'rG'], ['oRB', 'rB'], ['oBias', 'bias']])
     $(o).textContent = pct(+$(i).value);
-  const mph = mphFor(cfg.mult);
-  $('tMph').textContent = mph.toFixed(0);
-  $('tFps').textContent = (mph * 1.4667).toFixed(0);
-  $('tSec').textContent = (cfg.dur * PRES[cfg.pres].durF).toFixed(2);
   $('hudMode').textContent = skeet
     ? (cfg.poster ? '' : 'STATION ' + cfg.view + ' · ') + MODE_NAMES[cfg.mode]
-    : PRES[cfg.pres].name;
+    : PRES[cfg.pres];
   document.querySelectorAll('#presets .pre').forEach(b => b.classList.toggle('on', Math.abs(+b.dataset.m - cfg.mult) < 0.005));
   setCam();
   rebuildGuides();
+  showTele();
 }
 
 // ---------- camera and projection (x right, y up, z away from the shooter) ----------
@@ -352,6 +326,75 @@ function scr(c) {
 }
 function project(p) { const c = camSpace(p); return c[2] < NEAR ? null : scr(c); }
 
+// ---------- flight physics ----------
+// Gravity, quadratic drag, and lift from a spin-stabilised disc whose attitude stays fixed in space.
+// Coefficients are frisbee-like values; with them a 42 mph trap target at regulation height carries 50 yd.
+const G = 9.81, RHO = 1.225;
+const AERO = {CD0: 0.08, CL0: 0.1, CLA: 1.4, KI: 0.35, STALL: 0.45};
+const CLAY = {
+  std:    {m: 0.105, d: 0.110},
+  midi:   {m: 0.075, d: 0.090},
+  mini:   {m: 0.035, d: 0.060},
+  battue: {m: 0.085, d: 0.110, lift: 0.5}
+};
+// Simulate from p0 with speed v0 (m/s), elevation el and azimuth az (rad; az 0 = +z, positive toward +x).
+// opts: wind {x,z} m/s, clay type, normal (fixed disc normal; default = launched flat along the velocity), tmax, floor.
+function fly(p0, v0, el, az, opts) {
+  opts = opts || {};
+  const c = CLAY[opts.type || 'std'], A = Math.PI * c.d * c.d / 4, kq = 0.5 * RHO * A / c.m;
+  const w = opts.wind || {x: 0, z: 0}, liftK = c.lift === undefined ? 1 : c.lift;
+  const dx = Math.sin(az), dz = Math.cos(az), ce = Math.cos(el), se = Math.sin(el);
+  const n = opts.normal || [-se * dx, ce, -se * dz];
+  const floor = opts.floor === undefined ? 0.05 : opts.floor, tmax = opts.tmax || 14, dt = 1 / 240;
+  let p = p0.slice(), v = [v0 * ce * dx, v0 * se, v0 * ce * dz], t = 0;
+  const pts = [p.slice()], ts = [0];
+  const acc = v => {
+    const rx = v[0] - w.x, ry = v[1], rz = v[2] - w.z, sp = Math.hypot(rx, ry, rz) || 1e-9;
+    const ux = rx / sp, uy = ry / sp, uz = rz / sp;
+    const sa = clamp(-(n[0] * ux + n[1] * uy + n[2] * uz), -1, 1);            // sin(angle of attack)
+    const cl = liftK * (AERO.CL0 + AERO.CLA * Math.max(-AERO.STALL, Math.min(AERO.STALL, Math.asin(sa))));
+    const ci = cl - liftK * AERO.CL0, cd = AERO.CD0 + AERO.KI * ci * ci;
+    let lx = n[0] + sa * ux, ly = n[1] + sa * uy, lz = n[2] + sa * uz;  // disc normal with the along-flow part removed
+    const ll = Math.hypot(lx, ly, lz) || 1; lx /= ll; ly /= ll; lz /= ll;
+    const q = kq * sp * sp;
+    return [q * (cl * lx - cd * ux), q * (cl * ly - cd * uy) - G, q * (cl * lz - cd * uz)];
+  };
+  while (t < tmax) {
+    const a1 = acc(v), vm = [v[0] + a1[0] * dt / 2, v[1] + a1[1] * dt / 2, v[2] + a1[2] * dt / 2], a2 = acc(vm);
+    p = [p[0] + vm[0] * dt, p[1] + vm[1] * dt, p[2] + vm[2] * dt];
+    v = [v[0] + a2[0] * dt, v[1] + a2[1] * dt, v[2] + a2[2] * dt];
+    t += dt;
+    if (p[1] <= floor && v[1] < 0) { p[1] = floor; pts.push(p.slice()); ts.push(t); break; }
+    pts.push(p.slice()); ts.push(t);
+  }
+  return {pts, ts, T: t};
+}
+
+// Launch speed (m/s) and elevation (rad), solved by tools/calibrate.js so each target meets its set points in still air:
+// skeet through the hoop 15 ft above the crossing point and carrying 60 yd; trap 9.5 ft high at 30 ft and carrying 50 yd.
+const LAUNCH = {
+  H: {v: 20.328, el: 0.2104}, L: {v: 19.964, el: 0.3221}, trap: {v: 18.793, el: 0.3352},
+  crosser: {v: 21.908, el: 0.327}, incomer: {v: 19.066, el: 0.5879}, teal: {v: 19.3, el: 1.47}
+};
+const DT = 1 / 240;
+function rollRabbit(side, z, v) {                      // rolls and hops along the ground, slowed by rolling resistance
+  const r = 0.055, pts = [], ts = [];
+  let x = -24 * side, y = 0.3, vx = 16.5, vy = 1.2, t = 0;
+  while (t < 8 && Math.abs(x) <= 24.5 && vx > 1) {
+    vy -= G * DT; y += vy * DT;
+    if (y < r) {
+      y = r;
+      const hit = -vy;
+      vy = hit > 0.4 ? hit * 0.5 + (Math.random() < 0.5 ? Math.random() * 2.6 * (0.35 + v) : 0)
+                     : Math.random() < DT * 1.5 ? 0.8 + Math.random() * 2.4 * (0.35 + v) : 0;
+    }
+    vx -= (0.08 * G + 0.004 * vx * vx) * DT;
+    x += side * vx * DT; t += DT;
+    pts.push([x, y, z]); ts.push(t);
+  }
+  return {pts, ts, T: t};
+}
+
 // ---------- wind ----------
 let wind = {x: 0, z: 0};
 function setWind() {
@@ -362,84 +405,117 @@ function setWind() {
     wind = {x: Math.cos(a) * g, z: Math.sin(a) * g};
   } else wind = {lr: {x: v, z: 0}, rl: {x: -v, z: 0}, head: {x: 0, z: -v}, tail: {x: 0, z: v}}[cfg.windDir];
 }
-function withWind(base, fdir, k) {                     // drift grows with time; a bird flying into the wind climbs
-  if (!wind.x && !wind.z) return base;
-  const tail = wind.x * fdir[0] + wind.z * fdir[1];
-  return u => {
-    const p = base(u), g = 0.7 * u * u * k;
-    return [p[0] + wind.x * g, Math.max(0.06, p[1] - 0.3 * tail * g), p[2] + wind.z * g];
-  };
-}
 
 // ---------- target paths ----------
-// A path has at(u) for u in 0..1 over its flight. Poster paths return [x, y, depth] in screen fractions;
-// all others return world metres and go through the camera.
+// A path has at(u) for u in 0..1 over its flight and T, its real duration in seconds. Poster paths return
+// [x, y, depth] in screen fractions; all others return world metres and go through the camera.
 const POSTER = {
   H: {p0: [0.04, 0.24], c: [0.50, 0.08], p2: [0.96, 0.78]},
   L: {p0: [0.96, 0.76], c: [0.50, 0.16], p2: [0.04, 0.20]}
 };
+const bez = (b, t) => { const a = (1 - t) * (1 - t), m = 2 * (1 - t) * t, e = t * t; return [a * b.p0[0] + m * b.c[0] + e * b.p2[0], a * b.p0[1] + m * b.c[1] + e * b.p2[1]]; };
 const zAt = t => Math.sin(t * Math.PI) * 1.15 - 0.15;
+const CROSS_H = 4.57, WINDOW = 40.2;                   // hoop 15 ft above the crossing point; boundary 44 yd from the house
+const HOUSE = {H: [-19.3, 3.05, CHORD_Z], L: [19.3, 1.07, -4.7]};
+const hdist = (p, o) => Math.hypot(p[0] - o[0], p[2] - o[2]);
+
+function trackPath(tr, o, limit, extra) {               // wrap a simulated trajectory, optionally cut at a distance from its origin
+  let n = tr.pts.length;
+  if (limit) for (let i = 0; i < n; i++) if (hdist(tr.pts[i], o) >= limit) { n = i + 1; break; }
+  const pts = tr.pts, T = tr.ts[n - 1];
+  const at = u => {
+    const f = clamp(u, 0, 1) * (n - 1), i = Math.min(n - 2, Math.floor(f)), k = f - i, a = pts[i], b = pts[i + 1];
+    return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+  };
+  return Object.assign({pts, n, T, at, shape: 'std', uHold: 0.12}, extra);
+}
+function skeetSim(h, live) {
+  const o = HOUSE[h], L = LAUNCH[h], v = live ? cfg.vary : 0;
+  const az = Math.atan2(-o[0], -o[2]) + rnd() * 0.05 * v;
+  const v0 = L.v * (1 + rnd() * 0.05 * v);
+  const tr = fly(o, v0, L.el + rnd() * 0.03 * v, az, {wind: live ? wind : null, type: cfg.ttype});
+  return {tr, o, az, v0};
+}
+function skeetPath(h, live) {
+  const s = skeetSim(h, live), p = trackPath(s.tr, s.o, cfg.fov ? WINDOW : 0, {house: h, v0: s.v0});
+  const third = hdist(s.o, [0, 0, 0]) / 3;            // hold point: a third of the way from the house to the crossing point
+  for (let i = 0; i < p.n; i++) if (hdist(p.pts[i], s.o) >= third) { p.uHold = i / (p.n - 1); break; }
+  return p;
+}
+let nominal = {};                                       // still-air skeet flights, for mapping onto the poster arcs
 function posterPath(h, live) {
-  const b = POSTER[h], v = live ? cfg.vary : 0;
-  const c = [b.c[0], b.c[1] + rnd() * 0.05 * v], p2 = [b.p2[0], b.p2[1] + rnd() * 0.07 * v];
-  const w = live ? wind : {x: 0, z: 0}, tail = w.x * (h === 'H' ? 1 : -1);
+  if (!live) return {poster: true, house: h, shape: 'std', uHold: 0.26, T: 1, at: u => { const q = bez(POSTER[h], u); return [q[0], q[1], zAt(u)]; }};
+  const s = skeetSim(h, true), p = trackPath(s.tr, s.o, cfg.fov ? WINDOW : 0), nom = nominal[h], b = POSTER[h];
+  const dir = [Math.sin(nom.az), Math.cos(nom.az)];
   return {
-    poster: true, house: h, shape: 'std', durF: 1, speedF: 1 + rnd() * 0.08 * v, uHold: 0.164,
-    at(u) {
-      const t = drag(u), a = (1 - t) * (1 - t), m = 2 * (1 - t) * t, e = t * t, g = u * u;
-      return [a * b.p0[0] + m * c[0] + e * p2[0] + w.x * 0.016 * g,
-              a * b.p0[1] + m * c[1] + e * p2[1] + tail * 0.012 * g,
-              zAt(t) - w.z * 0.03 * g];
+    poster: true, house: h, shape: 'std', T: p.T, v0: s.v0, pts: p.pts, n: p.n,
+    at(u) {                                             // real timing and deviations, drawn on the poster arc
+      const w = p.at(u), rx = w[0] - s.o[0], rz = w[2] - s.o[2];
+      const along = rx * dir[0] + rz * dir[1], side = rx * dir[1] - rz * dir[0];
+      const t = along / WINDOW, q = bez(b, t);
+      const i = clamp(Math.round(along / nom.step), 0, nom.h.length - 1);
+      return [q[0], q[1] - (w[1] - nom.h[i]) * 0.03, zAt(Math.min(t, 1.3)) - side * 0.03 * (h === 'H' ? 1 : -1)];
     }
   };
 }
-const CROSS_H = 4.57;                                  // targets pass 15 ft above the crossing point
-function skeetPath(h, live) {
-  const hp = h === 'H' ? [-19.3, 3.05, CHORD_Z] : [19.3, 1.07, -4.7];
-  const v = live ? cfg.vary : 0;
-  const az = Math.atan2(-hp[0], -hp[2]) + rnd() * 0.05 * v;
-  const d0 = Math.hypot(hp[0], hp[2]), hq = quad(0, hp[1], d0, CROSS_H + rnd() * 0.6 * v, 55, 0);
-  const smax = cfg.fov ? 40 : 55, dir = [Math.sin(az), Math.cos(az)];
-  const base = u => { const s = smax * drag(u); return [hp[0] + dir[0] * s, Math.max(0.06, hq(s)), hp[2] + dir[1] * s]; };
-  return {house: h, shape: 'std', durF: 1, speedF: 1 + rnd() * 0.08 * v, uHold: 0.1, at: live ? withWind(base, dir, 1) : base};
+function buildNominal() {
+  for (const h of ['H', 'L']) {
+    const s = skeetSim(h, false), step = 0.25, hgt = [];
+    let j = 0;
+    for (let d = 0; d <= 60; d += step) {              // height as a function of distance from the house
+      while (j < s.tr.pts.length - 1 && hdist(s.tr.pts[j], s.o) < d) j++;
+      hgt.push(s.tr.pts[j][1]);
+    }
+    nominal[h] = {tr: s.tr, az: s.az, step, h: hgt};
+  }
 }
 function sportingPath(kind) {
-  const v = cfg.vary, side = pick([-1, 1]);
-  let base, dir = [0, 1], shape = 'std', windK = 1, uHold = 0.1;
+  const v = cfg.vary, side = pick([-1, 1]), L = LAUNCH[kind], opt = {wind, type: cfg.ttype};
+  const v0 = L ? L.v * (1 + rnd() * 0.05 * v) : 0, el = L ? L.el + rnd() * 0.03 * v : 0;
   if (kind === 'trap') {
-    const az = pick([-0.38, -0.19, 0, 0.19, 0.38]) + rnd() * 0.06 * v, smax = cfg.fov ? 40 : 46;
-    const hq = quad(0, 0.6, 9.1, 3.05 + rnd() * 0.5 * v, 46, 0);
-    dir = [Math.sin(az), Math.cos(az)];
-    base = u => { const s = smax * drag(u); return [dir[0] * s, Math.max(0.06, hq(s)), 14.6 + dir[1] * s]; };
-  } else if (kind === 'rabbit') {
-    const z = 18 + rnd() * 3 * v, ph = Math.random() * 3, hop = 0.35 + Math.random() * 0.5 * (0.4 + v);
-    dir = [side, 0]; shape = 'rabbit'; windK = 0.15;
-    base = u => { const t = drag(u); return [side * (-24 + 48 * t), 0.11 + hop * Math.abs(Math.sin(t * 9 + ph)) ** 3, z]; };
-  } else if (kind === 'teal') {
-    const x0 = rnd() * 6, top = 17 + rnd() * 3 * v, drift = rnd() * 2 * (0.3 + v);
-    dir = [0, 0]; shape = 'teal'; uHold = 0.18;
-    base = u => [x0 + drift * u, 0.4 + top * (1 - (2 * u - 1) ** 2), 22];
-  } else if (kind === 'crosser') {
-    const z = 38 + rnd() * 5 * v, hq = quad(0, 7, 36, 12 + rnd() * 1.5 * v, 72, 5);
-    dir = [side, 0];
-    base = u => { const s = 72 * drag(u); return [side * (-36 + s), hq(s), z]; };
-  } else {                                             // incomer
-    const x0 = side * (9 + rnd() * 3 * v), peak = 10 + rnd() * 2 * v;
-    dir = [-side * 0.2, -1];
-    base = u => { const t = drag(u) * 0.97; return [x0 + (-0.2 * x0 - x0) * t, 1.5 * (1 - t) + peak * 4 * t * (1 - t) * 0.9 + 0.06, 55 - 48 * t]; };
+    const o = [0, 0.6, 14.6], az = pick([-0.38, -0.19, 0, 0.19, 0.38]) + rnd() * 0.06 * v;
+    return trackPath(fly(o, v0, el, az, opt), o, cfg.fov ? 40 : 0, {v0});
   }
-  return {shape, durF: PRES[kind].durF, speedF: 1 + rnd() * 0.08 * v, uHold, at: withWind(base, dir, windK)};
+  if (kind === 'rabbit') return trackPath(rollRabbit(side, 18 + rnd() * 3 * v, v), [0, 0, 0], 0, {shape: 'rabbit', v0: 16.5});
+  if (kind === 'teal') {
+    const o = [rnd() * 6, 0.4, 22];
+    opt.normal = [0, 0, 1];                            // thrown on edge, face toward the shooter
+    return trackPath(fly(o, v0, el + rnd() * 0.04, side * Math.PI / 2, opt), o, 0, {shape: 'teal', uHold: 0.15, v0});
+  }
+  if (kind === 'crosser') {
+    const o = [-36 * side, 7, 38 + rnd() * 5 * v];
+    return trackPath(fly(o, v0, el, side * Math.PI / 2 + rnd() * 0.04 * v, opt), o, cfg.fov ? 72 : 0, {v0});
+  }
+  const o = [side * (9 + rnd() * 3 * v), 1.5, 55];     // incomer
+  return trackPath(fly(o, v0, el, Math.atan2(-1.2 * o[0], -48) + rnd() * 0.03 * v, opt), o, 0, {v0});
 }
 function sample(p, u) {                                // screen position, stereo depth and size scale at flight fraction u
   const q = p.at(u);
   if (p.poster) return {X: q[0] * W, Y: q[1] * H, zp: q[2], sc: 1 + 0.45 * q[2]};
-  return project(q);
+  return cam ? project(q) : null;
+}
+
+// ---------- telemetry ----------
+let tele = {v0: LAUNCH.H.v, T: 0};
+function showTele(liveFps) {
+  $('tMph').textContent = (tele.v0 * 2.23694).toFixed(0);
+  $('tFps').textContent = (liveFps === undefined ? tele.v0 * 3.28084 : liveFps).toFixed(0);
+  $('tSec').textContent = tele.T ? (tele.T / cfg.mult).toFixed(2) : '—';
 }
 
 let clays = [], idleSince = 0, guidePaths = [], lastLabel = '';
 function rebuildGuides() {
-  if (cfg.pres === 'skeet') guidePaths = ['H', 'L'].map(h => cfg.poster ? posterPath(h, false) : skeetPath(h, false));
-  else if (!guidePaths.length || guidePaths[0].house) guidePaths = [];
+  if (cfg.pres === 'skeet') {
+    buildNominal();
+    guidePaths = ['H', 'L'].map(h => cfg.poster ? posterPath(h, false) : skeetPath(h, false));
+    if (!clays.length) {
+      const ref = skeetPath(cfg.mode === 'low' ? 'L' : 'H', false);
+      tele = {v0: ref.v0, T: ref.T};
+    }
+  } else {
+    if (!guidePaths.length || guidePaths[0].house) guidePaths = [];
+    if (!clays.length) tele = {v0: LAUNCH[cfg.pres] ? LAUNCH[cfg.pres].v : 16.5, T: guidePaths.length ? guidePaths[0].T : 0};
+  }
 }
 function launch() {
   setWind();
@@ -455,7 +531,9 @@ function launch() {
     list = [sportingPath(cfg.pres)];
     guidePaths = list;                                 // the guide shows the line of the bird just thrown
   }
-  clays = list.map(p => ({p, t0, dur: cfg.dur * p.durF * p.speedF}));
+  clays = list.map(p => ({p, t0, dur: p.T / cfg.mult}));   // the speed multiplier is a playback rate; 1.00x is real time
+  tele = {v0: list[0].v0, T: list[0].T};
+  showTele();
 }
 
 // ---------- drawing ----------
@@ -677,7 +755,7 @@ function drillSteps(kind) {
   } else {
     for (let i = 0; i < 20; i++) {
       const p = pick(['trap', 'rabbit', 'teal', 'crosser', 'incomer']);
-      steps.push({pres: p, n: 1, label: PRES[p].name[0] + PRES[p].name.slice(1).toLowerCase(), group: PRES[p].name[0] + PRES[p].name.slice(1).toLowerCase()});
+      steps.push({pres: p, n: 1, label: PRES[p][0] + PRES[p].slice(1).toLowerCase(), group: PRES[p][0] + PRES[p].slice(1).toLowerCase()});
     }
   }
   return steps;
@@ -715,7 +793,7 @@ function endDrill(finished) {
   const secs = Math.round((performance.now() - d.t0) / 1000), groups = {};
   for (const s of d.steps) groups[s.group] = (groups[s.group] || 0) + s.n;
   const rows = [['Targets thrown', d.thrown], ['Time', Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0')],
-    ['Speed', cfg.mult.toFixed(2) + '× · ' + mphFor(cfg.mult).toFixed(0) + ' mph'],
+    ['Playback speed', cfg.mult.toFixed(2) + '×' + (cfg.mult === 1 ? ' (real time)' : '')],
     ['Wind', cfg.wind ? cfg.wind + ' mph, ' + $('windDir').selectedOptions[0].textContent : 'Calm'],
     ['Target variation', cfg.vary ? Math.round(cfg.vary * 100) + '%' : 'Off'],
     ...Object.entries(groups)];
@@ -766,9 +844,13 @@ function frame(now) {
 
   let z = null;
   if (clays.length) {
-    const c = clays[0], q = sample(c.p, clamp((now - c.t0) / 1000 / c.dur, 0, 1));
+    const c = clays[0], u = clamp((now - c.t0) / 1000 / c.dur, 0, 1), q = sample(c.p, u);
     if (q) z = q.zp;
-  }
+    if (c.p.pts) {                                     // live airspeed of the bird, in real ft/s
+      const i = Math.min(c.p.n - 2, Math.floor(u * (c.p.n - 1))), a = c.p.pts[i], b = c.p.pts[i + 1];
+      showTele(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / DT * 3.28084);
+    }
+  } else if (frames === 0) showTele();
   $('hudZ').textContent = z === null ? '—' : (z >= 0 ? '+' : '') + z.toFixed(2);
 
   frames++;
@@ -785,12 +867,13 @@ function toast(msg) {
 function setVal(id, v) { $(id).value = v; $(id).dispatchEvent(new Event('input', {bubbles: true})); }
 
 document.addEventListener('input', e => {
-  readUI();
   const el = e.target;
+  if (['pres', 'view', 'mode'].includes(el.id)) clays = [];
+  readUI();
+  if (['pres', 'view', 'mode'].includes(el.id)) { clays = []; idleSince = performance.now() - 1e6; }
   if (!e.isTrusted) return;
   if (el.type === 'checkbox') toast(el.parentElement.textContent.trim() + (el.checked ? ' ON' : ' OFF'));
   else if (el.tagName === 'SELECT' && el.id !== 'drillKind') toast(el.selectedOptions[0].textContent);
-  if (['pres', 'view', 'mode'].includes(el.id)) { clays = []; idleSince = performance.now() - 1e6; }
 });
 
 document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
@@ -799,7 +882,7 @@ document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
 });
 document.querySelectorAll('#presets .pre').forEach(b => b.onclick = () => {
   setVal('mult', b.dataset.m);
-  toast(b.firstChild.textContent.trim() + ' · ' + cfg.dur.toFixed(2) + ' s crossing');
+  toast(b.firstChild.textContent.trim() + ' · ' + (+b.dataset.m).toFixed(2) + '× playback');
 });
 const CAL = {
   std:   {lR: 100, lG: 0,   lB: 0,   rR: 0,   rG: 100, rB: 100, bias: 0, name: 'Standard Red/Cyan'},
