@@ -10,6 +10,11 @@ A single-file web app for practising visual tracking of clay targets with red/cy
 - Speed presets from slow practice to fast sporting clays, a True FOV timing toggle and a 0.20×–2.50× multiplier
 - Toggleable poster guides (hold points, break marker), range horizon and grid, and motion trail
 - Calibration presets: Standard R/C, Ghost Cancel, Reset 0%
+- Station views: watch both houses from any of the eight skeet stations, laid out to regulation field dimensions, or keep the side-on poster view
+- Other presentations: trap, rabbit, springing teal, high crosser and incomer, with standard, midi, mini and battue targets
+- Wind (direction and speed, or random gusts) and target variation in height, angle and speed
+- Drills: regulation 25-target skeet round, singles at one station, random stations and a sporting mix, each with a summary
+- 2D mode for use without glasses
 
 ## Controls
 
@@ -17,6 +22,7 @@ A single-file web app for practising visual tracking of clay targets with red/cy
 | --- | --- |
 | Space (or tap the scene) | Pull a clay |
 | G | Toggle guides |
+| D | Toggle 2D mode |
 | H | Show or hide the control drawer |
 | F | Fullscreen |
 

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Anaglyph 3D Skeet Eye-Tracking Trainer</title>
-<meta name="claude:search" content="A full-screen anaglyph 3D skeet shooting eye-tracking trainer for red/cyan glasses. Clay targets fly high-house and low-house arcs across a dark range with stereoscopic depth, motion-blur streaks, speed presets and dry-fire poster guides. A side drawer holds launch, speed, depth and RGB calibration sliders. Also called a clay target tracking drill or dry-fire vision trainer.">
+<meta name="claude:search" content="A full-screen anaglyph 3D skeet shooting eye-tracking trainer for red/cyan glasses, with a plain 2D mode. Clay targets fly from the high and low house as seen from any of the eight skeet stations or a side-on poster view, plus trap, rabbit, teal, crosser and incomer targets, with wind, random variation and timed drills. A side drawer holds launch, speed, depth and RGB calibration sliders. Also called a clay target tracking drill or dry-fire vision trainer.">
 <script src="https://cdn.tailwindcss.com"></script>
 <style>
 :root{--bg:#05070a;--panel:#0b1017;--line:#1c2733;--text:#e6edf3;--dim:#8b98a8;--acc:#22d3ee;--hot:#f87171}
@@ -16,7 +16,7 @@ button,select,input{font:inherit;color:inherit}
 <body>
 
 <style>
-#view{position:fixed;inset:0;width:100vw;height:100dvh;display:block;background:var(--bg);touch-action:manipulation}
+#stage{position:fixed;inset:0;width:100vw;height:100dvh;display:block;background:var(--bg);touch-action:manipulation}
 #hud{position:fixed;top:12px;left:12px;z-index:5;background:rgba(11,16,23,.78);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:12px;line-height:1.5;letter-spacing:.04em;pointer-events:none}
 #hud b{color:var(--acc);font-weight:600}
 #quick{position:fixed;top:12px;right:12px;z-index:7;display:flex;gap:8px}
@@ -24,8 +24,8 @@ button,select,input{font:inherit;color:inherit}
 .qb:hover{border-color:var(--acc)}
 .qb.pull{background:var(--hot);border-color:var(--hot);color:#1a0505}
 </style>
-<canvas id="view"></canvas>
-<div id="hud"><div>MODE <b id="hudMode">HIGH HOUSE</b></div><div>Z-DEPTH <b id="hudZ">—</b></div></div>
+<canvas id="stage"></canvas>
+<div id="hud"><div>MODE <b id="hudMode">HIGH HOUSE</b></div><div>Z-DEPTH <b id="hudZ">—</b></div><div id="hudDrill" hidden></div></div>
 <div id="quick">
   <button class="qb pull" id="btnPull">PULL</button>
   <button class="qb" id="btnFull">Fullscreen</button>
@@ -71,6 +71,31 @@ input[type=range]{width:100%;accent-color:var(--acc);position:relative;z-index:1
 
   <div class="pane on" id="p1">
     <div class="row">
+      <div class="lab"><span>Presentation</span></div>
+      <select id="pres">
+        <option value="skeet">Skeet</option>
+        <option value="trap">Trap (going away)</option>
+        <option value="rabbit">Rabbit (ground roller)</option>
+        <option value="teal">Springing teal (vertical)</option>
+        <option value="crosser">High crosser</option>
+        <option value="incomer">Incomer</option>
+      </select>
+    </div>
+    <div class="row">
+      <div class="lab"><span>View / station</span></div>
+      <select id="view">
+        <option value="poster">Poster (side-on)</option>
+        <option value="1">Station 1</option>
+        <option value="2">Station 2</option>
+        <option value="3">Station 3</option>
+        <option value="4">Station 4</option>
+        <option value="5">Station 5</option>
+        <option value="6">Station 6</option>
+        <option value="7">Station 7</option>
+        <option value="8">Station 8</option>
+      </select>
+    </div>
+    <div class="row">
       <div class="lab"><span>Launch mode</span></div>
       <select id="mode">
         <option value="high">High House (L → R)</option>
@@ -79,11 +104,31 @@ input[type=range]{width:100%;accent-color:var(--acc);position:relative;z-index:1
         <option value="random">Auto-Random</option>
       </select>
     </div>
+    <div class="row">
+      <div class="lab"><span>Target type</span></div>
+      <select id="ttype">
+        <option value="std">Standard (108 mm)</option>
+        <option value="midi">Midi (90 mm)</option>
+        <option value="mini">Mini (60 mm)</option>
+        <option value="battue">Battue (thin, turns late)</option>
+      </select>
+    </div>
     <label class="chk"><input type="checkbox" id="loop" checked> Auto-Loop</label>
     <div class="row">
       <div class="lab"><span>Cycle delay</span><output id="oDelay"></output></div>
       <input type="range" id="delay" min="0.5" max="5" step="0.1" value="1.5">
     </div>
+
+    <h3>Drills</h3>
+    <div class="row">
+      <select id="drillKind">
+        <option value="round">Regulation skeet round (25)</option>
+        <option value="station">Singles at this station (10)</option>
+        <option value="randst">Random stations (25)</option>
+        <option value="mix">Sporting mix (20)</option>
+      </select>
+    </div>
+    <div class="row"><button class="pre" id="btnDrill" style="width:100%;text-align:center">Start drill</button></div>
 
     <h3>Ballistics</h3>
     <div class="row grid2" id="presets">
@@ -104,7 +149,28 @@ input[type=range]{width:100%;accent-color:var(--acc);position:relative;z-index:1
       <div><b id="tSec">—</b><span>CROSSING s</span></div>
     </div>
 
+    <h3>Conditions</h3>
+    <div class="row">
+      <div class="lab"><span>Wind direction</span></div>
+      <select id="windDir">
+        <option value="lr">Left → Right</option>
+        <option value="rl">Right → Left</option>
+        <option value="head">In your face</option>
+        <option value="tail">From behind</option>
+        <option value="gust">Gusting (random)</option>
+      </select>
+    </div>
+    <div class="row">
+      <div class="lab"><span>Wind speed</span><output id="oWind"></output></div>
+      <input type="range" id="wind" min="0" max="25" step="1" value="0">
+    </div>
+    <div class="row">
+      <div class="lab"><span>Target variation</span><output id="oVary"></output></div>
+      <input type="range" id="vary" min="0" max="100" step="5" value="0">
+    </div>
+
     <h3>Display</h3>
+    <label class="chk"><input type="checkbox" id="flat"> 2D mode (no glasses)</label>
     <div class="row">
       <div class="lab"><span>3D depth (disparity)</span><output id="oDisp"></output></div>
       <div class="bip"><input type="range" id="disp" min="-45" max="45" step="1" value="18"></div>
@@ -136,38 +202,86 @@ input[type=range]{width:100%;accent-color:var(--acc);position:relative;z-index:1
     <div class="row"><div class="lab"><span>Offset (black level)</span><output id="oBias"></output></div><div class="bip"><input type="range" id="bias" min="-100" max="100" value="0"></div></div>
   </div>
 
-  <div class="foot"><span>Space pull · G guides · H drawer · F full</span><span><b id="fps">0</b> FPS</span></div>
+  <div class="foot"><span>Space pull · G guides · D 2D · H drawer · F full</span><span><b id="fps">0</b> FPS</span></div>
 </aside>
 <div id="toast"></div>
 
+<style>
+#sum{position:fixed;inset:0;z-index:10;background:rgba(5,7,10,.8);display:none;align-items:center;justify-content:center;padding:16px}
+#sum.on{display:flex}
+#sum .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;width:min(420px,100%);max-height:90dvh;overflow:auto}
+#sum h2{font-size:18px;font-weight:700;margin:0 0 4px}
+#sum p{color:var(--dim);font-size:13px;margin:0 0 14px}
+#sum table{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:16px}
+#sum td{padding:6px 0;border-bottom:1px solid var(--line)}
+#sum td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+#sum .acts{display:flex;gap:8px}
+#sum .acts button{flex:1;text-align:center}
+</style>
+<div id="sum" role="dialog" aria-modal="true" aria-labelledby="sumTitle">
+  <div class="card">
+    <h2 id="sumTitle">Drill complete</h2>
+    <p id="sumSub"></p>
+    <table id="sumTable"></table>
+    <div class="acts"><button class="pre" id="sumAgain">Run again</button><button class="pre on" id="sumClose">Close</button></div>
+  </div>
+</div>
+
 <script>
 const $ = id => document.getElementById(id);
-const view = $('view'), vctx = view.getContext('2d');
+const view = document.querySelector('canvas'), vctx = view.getContext('2d');
 const leftCanvas = document.createElement('canvas'), rightCanvas = document.createElement('canvas');
 const lctx = leftCanvas.getContext('2d', {willReadFrequently: true});
 const rctx = rightCanvas.getContext('2d', {willReadFrequently: true});
 let W = 0, H = 0, S = 1, outImg = null;
 
-// ---------- settings (read from the controls) ----------
-const cfg = {};
+// ---------- small helpers ----------
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const rnd = () => Math.random() * 2 - 1;
+const pick = a => a[Math.floor(Math.random() * a.length)];
 const K = 1.25, KD = 1 - Math.exp(-K);
+const drag = u => (1 - Math.exp(-K * u)) / KD;        // fast out of the house, slowing across the arc
+function quad(x0, y0, x1, y1, x2, y2) {                // parabola through three points
+  return s => y0 * (s - x1) * (s - x2) / ((x0 - x1) * (x0 - x2))
+            + y1 * (s - x0) * (s - x2) / ((x1 - x0) * (x1 - x2))
+            + y2 * (s - x0) * (s - x1) / ((x2 - x0) * (x2 - x1));
+}
 const MPH = [[0.2, 8.4], [0.35, 14.7], [0.6, 25.2], [1, 42], [1.19, 45], [1.52, 55], [2.5, 90]];
 function mphFor(m) {
   for (let i = 1; i < MPH.length; i++) if (m <= MPH[i][0]) {
-    const [a, b] = [MPH[i - 1], MPH[i]];
+    const a = MPH[i - 1], b = MPH[i];
     return a[1] + (b[1] - a[1]) * (m - a[0]) / (b[0] - a[0]);
   }
   return 90;
 }
-const MODE_NAMES = {high: 'HIGH HOUSE', low: 'LOW HOUSE', doubles: 'DOUBLES', random: 'AUTO-RANDOM'};
 const pct = v => (v > 0 ? '+' : '') + v + '%';
 
+// ---------- settings (read from the controls) ----------
+const cfg = {};
+const MODE_NAMES = {high: 'HIGH HOUSE', low: 'LOW HOUSE', doubles: 'DOUBLES', random: 'AUTO-RANDOM'};
+const PRES = {
+  skeet:   {name: 'SKEET',    durF: 1},
+  trap:    {name: 'TRAP',     durF: 1.25},
+  rabbit:  {name: 'RABBIT',   durF: 1.7},
+  teal:    {name: 'TEAL',     durF: 2.1},
+  crosser: {name: 'CROSSER',  durF: 1.7},
+  incomer: {name: 'INCOMER',  durF: 2.3}
+};
+const TYPE_SCALE = {std: 1, midi: 0.83, mini: 0.56, battue: 1};
+
 function readUI() {
+  cfg.pres = $('pres').value;
+  cfg.view = $('view').value;
   cfg.mode = $('mode').value;
+  cfg.ttype = $('ttype').value;
   cfg.loop = $('loop').checked;
   cfg.delay = +$('delay').value;
   cfg.fov = $('fov').checked;
   cfg.mult = +$('mult').value;
+  cfg.windDir = $('windDir').value;
+  cfg.wind = +$('wind').value;
+  cfg.vary = +$('vary').value / 100;
+  cfg.flat = $('flat').checked;
   cfg.disp = +$('disp').value;
   cfg.size = +$('size').value;
   cfg.guides = $('guides').checked;
@@ -176,9 +290,14 @@ function readUI() {
   cfg.m = ['lR', 'lG', 'lB', 'rR', 'rG', 'rB'].map(id => +$(id).value / 100);
   cfg.bias = +$('bias').value * 1.28;
   cfg.dur = (cfg.fov ? 1.25 : 2.10) / cfg.mult;
+  cfg.poster = cfg.pres === 'skeet' && cfg.view === 'poster';
 
+  const skeet = cfg.pres === 'skeet';
+  $('view').disabled = !skeet; $('mode').disabled = !skeet;
   $('oDelay').textContent = cfg.delay.toFixed(1) + ' s';
   $('oMult').textContent = cfg.mult.toFixed(2) + '×';
+  $('oWind').textContent = cfg.wind ? cfg.wind + ' mph' : 'Calm';
+  $('oVary').textContent = cfg.vary ? Math.round(cfg.vary * 100) + '%' : 'Off';
   $('oDisp').textContent = (cfg.disp > 0 ? '+' : '') + cfg.disp + ' px';
   $('oSize').textContent = cfg.size.toFixed(2) + '×';
   for (const [o, i] of [['oLR', 'lR'], ['oLG', 'lG'], ['oLB', 'lB'], ['oRR', 'rR'], ['oRG', 'rG'], ['oRB', 'rB'], ['oBias', 'bias']])
@@ -186,129 +305,330 @@ function readUI() {
   const mph = mphFor(cfg.mult);
   $('tMph').textContent = mph.toFixed(0);
   $('tFps').textContent = (mph * 1.4667).toFixed(0);
-  $('tSec').textContent = cfg.dur.toFixed(2);
-  $('hudMode').textContent = MODE_NAMES[cfg.mode];
+  $('tSec').textContent = (cfg.dur * PRES[cfg.pres].durF).toFixed(2);
+  $('hudMode').textContent = skeet
+    ? (cfg.poster ? '' : 'STATION ' + cfg.view + ' · ') + MODE_NAMES[cfg.mode]
+    : PRES[cfg.pres].name;
   document.querySelectorAll('#presets .pre').forEach(b => b.classList.toggle('on', Math.abs(+b.dataset.m - cfg.mult) < 0.005));
+  setCam();
+  rebuildGuides();
 }
 
-// ---------- trajectories ----------
-const PATH = {
+// ---------- camera and projection (x right, y up, z away from the shooter) ----------
+let cam = null;
+function makeCam(pos, look, hfov) {
+  let f3 = [look[0] - pos[0], look[1] - pos[1], look[2] - pos[2]];
+  const l = Math.hypot(...f3); f3 = f3.map(v => v / l);
+  let r = [f3[2], 0, -f3[0]]; const rl = Math.hypot(...r); r = r.map(v => v / rl);
+  const u = [f3[1] * r[2] - f3[2] * r[1], f3[2] * r[0] - f3[0] * r[2], f3[0] * r[1] - f3[1] * r[0]];
+  return {pos, f3, r, u, f: 0.5 / Math.tan(hfov * Math.PI / 360), pitch: Math.asin(f3[1])};
+}
+const R_ARC = 19.2, CHORD_Z = -5.49;                  // 21 yd station arc; base chord 6 yd from the crossing point
+function stationPos(n) {
+  if (n === 8) return [0, 1.6, CHORD_Z];
+  const a = (n - 4) * 24.47 * Math.PI / 180;
+  return [R_ARC * Math.sin(a), 1.6, -R_ARC * Math.cos(a)];
+}
+function setCam(houses) {
+  if (cfg.pres !== 'skeet') { cam = makeCam([0, 1.6, 0], [0, 6.5, 25], 90); return; }
+  if (cfg.poster) { cam = null; return; }
+  const n = +cfg.view;
+  let look = [0, 3.2, 0];
+  if (n === 8) {                                       // at station 8 you face the house the bird comes from
+    const side = houses && houses.length === 1 ? (houses[0] === 'H' ? -1 : 1) : cfg.mode === 'low' ? 1 : cfg.mode === 'high' ? -1 : 0;
+    look = [side * 5.5, 4, 0];
+  }
+  cam = makeCam(stationPos(n), look, 104);
+}
+function camSpace(p) {
+  const x = p[0] - cam.pos[0], y = p[1] - cam.pos[1], z = p[2] - cam.pos[2];
+  return [x * cam.r[0] + y * cam.r[1] + z * cam.r[2], x * cam.u[0] + y * cam.u[1] + z * cam.u[2], x * cam.f3[0] + y * cam.f3[1] + z * cam.f3[2]];
+}
+const NEAR = 0.4;
+const zpOf = dist => clamp(14.4 / dist - 0.6, -0.5, 1.2);   // near things pop out, far things sit behind the screen
+function scr(c) {
+  const k = cam.f * W / c[2], dist = Math.hypot(c[0], c[1], c[2]);
+  return {X: W / 2 + c[0] * k, Y: H / 2 - c[1] * k, dist, zp: zpOf(dist), sc: clamp(14 / dist, 0.3, 2.4)};
+}
+function project(p) { const c = camSpace(p); return c[2] < NEAR ? null : scr(c); }
+
+// ---------- wind ----------
+let wind = {x: 0, z: 0};
+function setWind() {
+  const v = cfg.wind * 0.447;                          // mph -> m/s
+  if (!v) { wind = {x: 0, z: 0}; return; }
+  if (cfg.windDir === 'gust') {
+    const a = Math.random() * 6.2832, g = v * (0.5 + Math.random() * 0.5);
+    wind = {x: Math.cos(a) * g, z: Math.sin(a) * g};
+  } else wind = {lr: {x: v, z: 0}, rl: {x: -v, z: 0}, head: {x: 0, z: -v}, tail: {x: 0, z: v}}[cfg.windDir];
+}
+function withWind(base, fdir, k) {                     // drift grows with time; a bird flying into the wind climbs
+  if (!wind.x && !wind.z) return base;
+  const tail = wind.x * fdir[0] + wind.z * fdir[1];
+  return u => {
+    const p = base(u), g = 0.7 * u * u * k;
+    return [p[0] + wind.x * g, Math.max(0.06, p[1] - 0.3 * tail * g), p[2] + wind.z * g];
+  };
+}
+
+// ---------- target paths ----------
+// A path has at(u) for u in 0..1 over its flight. Poster paths return [x, y, depth] in screen fractions;
+// all others return world metres and go through the camera.
+const POSTER = {
   H: {p0: [0.04, 0.24], c: [0.50, 0.08], p2: [0.96, 0.78]},
   L: {p0: [0.96, 0.76], c: [0.50, 0.16], p2: [0.04, 0.20]}
 };
-function bez(p, t) {
-  const a = (1 - t) * (1 - t), b = 2 * (1 - t) * t, c = t * t;
-  return [a * p.p0[0] + b * p.c[0] + c * p.p2[0], a * p.p0[1] + b * p.c[1] + c * p.p2[1]];
-}
-function bezD(p, t) {
-  return [2 * (1 - t) * (p.c[0] - p.p0[0]) + 2 * t * (p.p2[0] - p.c[0]),
-          2 * (1 - t) * (p.c[1] - p.p0[1]) + 2 * t * (p.p2[1] - p.c[1])];
-}
 const zAt = t => Math.sin(t * Math.PI) * 1.15 - 0.15;
-const drag = u => (1 - Math.exp(-K * u)) / KD;
-
-let clays = [], idleSince = 0;
-function pull() {
-  let m = cfg.mode;
-  if (m === 'random') m = ['high', 'low', 'doubles'][Math.floor(Math.random() * 3)];
-  const t0 = performance.now();
-  clays = (m === 'doubles' ? ['H', 'L'] : [m === 'high' ? 'H' : 'L']).map(h => ({h, t0}));
+function posterPath(h, live) {
+  const b = POSTER[h], v = live ? cfg.vary : 0;
+  const c = [b.c[0], b.c[1] + rnd() * 0.05 * v], p2 = [b.p2[0], b.p2[1] + rnd() * 0.07 * v];
+  const w = live ? wind : {x: 0, z: 0}, tail = w.x * (h === 'H' ? 1 : -1);
+  return {
+    poster: true, house: h, shape: 'std', durF: 1, speedF: 1 + rnd() * 0.08 * v, uHold: 0.164,
+    at(u) {
+      const t = drag(u), a = (1 - t) * (1 - t), m = 2 * (1 - t) * t, e = t * t, g = u * u;
+      return [a * b.p0[0] + m * c[0] + e * p2[0] + w.x * 0.016 * g,
+              a * b.p0[1] + m * c[1] + e * p2[1] + tail * 0.012 * g,
+              zAt(t) - w.z * 0.03 * g];
+    }
+  };
+}
+const CROSS_H = 4.57;                                  // targets pass 15 ft above the crossing point
+function skeetPath(h, live) {
+  const hp = h === 'H' ? [-19.3, 3.05, CHORD_Z] : [19.3, 1.07, -4.7];
+  const v = live ? cfg.vary : 0;
+  const az = Math.atan2(-hp[0], -hp[2]) + rnd() * 0.05 * v;
+  const d0 = Math.hypot(hp[0], hp[2]), hq = quad(0, hp[1], d0, CROSS_H + rnd() * 0.6 * v, 55, 0);
+  const smax = cfg.fov ? 40 : 55, dir = [Math.sin(az), Math.cos(az)];
+  const base = u => { const s = smax * drag(u); return [hp[0] + dir[0] * s, Math.max(0.06, hq(s)), hp[2] + dir[1] * s]; };
+  return {house: h, shape: 'std', durF: 1, speedF: 1 + rnd() * 0.08 * v, uHold: 0.1, at: live ? withWind(base, dir, 1) : base};
+}
+function sportingPath(kind) {
+  const v = cfg.vary, side = pick([-1, 1]);
+  let base, dir = [0, 1], shape = 'std', windK = 1, uHold = 0.1;
+  if (kind === 'trap') {
+    const az = pick([-0.38, -0.19, 0, 0.19, 0.38]) + rnd() * 0.06 * v, smax = cfg.fov ? 40 : 46;
+    const hq = quad(0, 0.6, 9.1, 3.05 + rnd() * 0.5 * v, 46, 0);
+    dir = [Math.sin(az), Math.cos(az)];
+    base = u => { const s = smax * drag(u); return [dir[0] * s, Math.max(0.06, hq(s)), 14.6 + dir[1] * s]; };
+  } else if (kind === 'rabbit') {
+    const z = 18 + rnd() * 3 * v, ph = Math.random() * 3, hop = 0.35 + Math.random() * 0.5 * (0.4 + v);
+    dir = [side, 0]; shape = 'rabbit'; windK = 0.15;
+    base = u => { const t = drag(u); return [side * (-24 + 48 * t), 0.11 + hop * Math.abs(Math.sin(t * 9 + ph)) ** 3, z]; };
+  } else if (kind === 'teal') {
+    const x0 = rnd() * 6, top = 17 + rnd() * 3 * v, drift = rnd() * 2 * (0.3 + v);
+    dir = [0, 0]; shape = 'teal'; uHold = 0.18;
+    base = u => [x0 + drift * u, 0.4 + top * (1 - (2 * u - 1) ** 2), 22];
+  } else if (kind === 'crosser') {
+    const z = 38 + rnd() * 5 * v, hq = quad(0, 7, 36, 12 + rnd() * 1.5 * v, 72, 5);
+    dir = [side, 0];
+    base = u => { const s = 72 * drag(u); return [side * (-36 + s), hq(s), z]; };
+  } else {                                             // incomer
+    const x0 = side * (9 + rnd() * 3 * v), peak = 10 + rnd() * 2 * v;
+    dir = [-side * 0.2, -1];
+    base = u => { const t = drag(u) * 0.97; return [x0 + (-0.2 * x0 - x0) * t, 1.5 * (1 - t) + peak * 4 * t * (1 - t) * 0.9 + 0.06, 55 - 48 * t]; };
+  }
+  return {shape, durF: PRES[kind].durF, speedF: 1 + rnd() * 0.08 * v, uHold, at: withWind(base, dir, windK)};
+}
+function sample(p, u) {                                // screen position, stereo depth and size scale at flight fraction u
+  const q = p.at(u);
+  if (p.poster) return {X: q[0] * W, Y: q[1] * H, zp: q[2], sc: 1 + 0.45 * q[2]};
+  return project(q);
 }
 
-// ---------- per-eye scene ----------
+let clays = [], idleSince = 0, guidePaths = [], lastLabel = '';
+function rebuildGuides() {
+  if (cfg.pres === 'skeet') guidePaths = ['H', 'L'].map(h => cfg.poster ? posterPath(h, false) : skeetPath(h, false));
+  else if (!guidePaths.length || guidePaths[0].house) guidePaths = [];
+}
+function launch() {
+  setWind();
+  const t0 = performance.now();
+  let list;
+  if (cfg.pres === 'skeet') {
+    let m = cfg.mode;
+    if (m === 'random') m = pick(['high', 'low', 'doubles']);
+    const houses = m === 'doubles' ? ['H', 'L'] : [m === 'high' ? 'H' : 'L'];
+    setCam(houses);
+    list = houses.map(h => cfg.poster ? posterPath(h, true) : skeetPath(h, true));
+  } else {
+    list = [sportingPath(cfg.pres)];
+    guidePaths = list;                                 // the guide shows the line of the bird just thrown
+  }
+  clays = list.map(p => ({p, t0, dur: cfg.dur * p.durF * p.speedF}));
+}
+
+// ---------- drawing ----------
+const PAL3D = {clay: '#f2f2f2', top: '#ffffff', under: '#9c9c9c', ghost: '#e8e8e8'};
+const PAL2D = {clay: '#ff7a1a', top: '#ffab5e', under: '#b8430a', ghost: '#ff8f3d'};
+
+function line3(ctx, a, b, dx) {
+  let ca = camSpace(a), cb = camSpace(b);
+  if (ca[2] < NEAR && cb[2] < NEAR) return;
+  if (ca[2] < NEAR) { const t = (NEAR - ca[2]) / (cb[2] - ca[2]); ca = ca.map((v, i) => v + (cb[i] - v) * t); }
+  else if (cb[2] < NEAR) { const t = (NEAR - cb[2]) / (ca[2] - cb[2]); cb = cb.map((v, i) => v + (ca[i] - v) * t); }
+  const A = scr(ca), B = scr(cb);
+  ctx.moveTo(A.X + dx(A.zp), A.Y); ctx.lineTo(B.X + dx(B.zp), B.Y);
+}
+function quad3(ctx, pts, dx) {
+  const s = pts.map(project);
+  if (s.some(p => !p)) return;
+  ctx.beginPath();
+  s.forEach((p, i) => i ? ctx.lineTo(p.X + dx(p.zp), p.Y) : ctx.moveTo(p.X + dx(p.zp), p.Y));
+  ctx.closePath(); ctx.fill();
+}
+
 const HORIZON = 0.82;
-function drawEye(ctx, eye, now) {
-  const dx = z => eye * cfg.disp * S * z * 0.5;
+function posterBackdrop(ctx, dx) {
   const g = ctx.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, '#060606'); g.addColorStop(HORIZON, '#141414'); g.addColorStop(HORIZON + 0.001, '#0c0c0c'); g.addColorStop(1, '#050505');
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-
-  if (cfg.grid) {
-    const hy = HORIZON * H;
-    ctx.strokeStyle = '#2e2e2e'; ctx.lineWidth = Math.max(1, S);
-    ctx.beginPath();
-    ctx.moveTo(0, hy); ctx.lineTo(W, hy);
-    for (let i = 1; i <= 6; i++) {            // depth rows: far (behind screen) to near (in front)
-      const d = i / 6, y = hy + (H - hy) * d * d, z = -0.4 + 0.75 * d;
-      ctx.moveTo(dx(z) - 60, y); ctx.lineTo(W + dx(z) + 60, y);
-    }
-    for (let i = -10; i <= 10; i++) {          // perspective lines to the vanishing point
-      ctx.moveTo(W * 0.5 + i * W * 0.012 + dx(-0.4), hy);
-      ctx.lineTo(W * 0.5 + i * W * 0.14 + dx(0.35), H);
-    }
-    ctx.stroke();
-    // house silhouettes at the screen plane
-    ctx.fillStyle = '#1f1f1f';
-    ctx.fillRect(0, 0.17 * H, 0.05 * W, (HORIZON - 0.17) * H);
-    ctx.fillRect(0.95 * W, 0.68 * H, 0.05 * W, (HORIZON - 0.68) * H);
-    ctx.fillStyle = '#000';
-    ctx.fillRect(0.032 * W, 0.225 * H, 0.018 * W, 0.03 * H);
-    ctx.fillRect(0.95 * W, 0.745 * H, 0.018 * W, 0.03 * H);
+  if (!cfg.grid) return;
+  const hy = HORIZON * H;
+  ctx.strokeStyle = '#2e2e2e'; ctx.lineWidth = Math.max(1, S);
+  ctx.beginPath();
+  ctx.moveTo(0, hy); ctx.lineTo(W, hy);
+  for (let i = 1; i <= 6; i++) {
+    const d = i / 6, y = hy + (H - hy) * d * d, z = -0.4 + 0.75 * d;
+    ctx.moveTo(dx(z) - 60, y); ctx.lineTo(W + dx(z) + 60, y);
   }
+  for (let i = -10; i <= 10; i++) {
+    ctx.moveTo(W * 0.5 + i * W * 0.012 + dx(-0.4), hy);
+    ctx.lineTo(W * 0.5 + i * W * 0.14 + dx(0.35), H);
+  }
+  ctx.stroke();
+  ctx.fillStyle = '#1f1f1f';
+  ctx.fillRect(0, 0.17 * H, 0.05 * W, (HORIZON - 0.17) * H);
+  ctx.fillRect(0.95 * W, 0.68 * H, 0.05 * W, (HORIZON - 0.68) * H);
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0.032 * W, 0.225 * H, 0.018 * W, 0.03 * H);
+  ctx.fillRect(0.95 * W, 0.745 * H, 0.018 * W, 0.03 * H);
+}
+function worldBackdrop(ctx, dx) {
+  const hy = clamp(H / 2 + cam.f * W * Math.tan(cam.pitch), 0, H);
+  const g = ctx.createLinearGradient(0, 0, 0, hy || 1);
+  g.addColorStop(0, '#060606'); g.addColorStop(1, '#161616');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, hy);
+  ctx.fillStyle = '#0a0a0a'; ctx.fillRect(0, hy, W, H - hy);
+  if (!cfg.grid) return;
+  ctx.strokeStyle = '#2e2e2e'; ctx.lineWidth = Math.max(1, S);
+  ctx.beginPath();
+  ctx.moveTo(0, hy); ctx.lineTo(W, hy);
+  for (let x = -48; x <= 48; x += 6) line3(ctx, [x, 0, -24], [x, 0, 78], dx);
+  for (let z = -24; z <= 78; z += 6) line3(ctx, [-48, 0, z], [48, 0, z], dx);
+  ctx.stroke();
+  ctx.fillStyle = '#222';
+  if (cfg.pres === 'skeet') {
+    quad3(ctx, [[-19.3, 0, -7.5], [-19.3, 0, -3.5], [-19.3, 4.2, -3.5], [-19.3, 4.2, -7.5]], dx);
+    quad3(ctx, [[-22, 0, -7.5], [-19.3, 0, -7.5], [-19.3, 4.2, -7.5], [-22, 4.2, -7.5]], dx);
+    quad3(ctx, [[19.3, 0, -7.5], [19.3, 0, -3.5], [19.3, 2.3, -3.5], [19.3, 2.3, -7.5]], dx);
+    quad3(ctx, [[19.3, 0, -7.5], [22, 0, -7.5], [22, 2.3, -7.5], [19.3, 2.3, -7.5]], dx);
+    ctx.fillStyle = '#000';
+    quad3(ctx, [[-19.3, 2.7, -6], [-19.3, 2.7, -5], [-19.3, 3.4, -5], [-19.3, 3.4, -6]], dx);
+    quad3(ctx, [[19.3, 0.8, -5.2], [19.3, 0.8, -4.2], [19.3, 1.4, -4.2], [19.3, 1.4, -5.2]], dx);
+  } else if (cfg.pres === 'trap') {
+    quad3(ctx, [[-1.3, 0, 13.6], [1.3, 0, 13.6], [1.3, 0.8, 13.6], [-1.3, 0.8, 13.6]], dx);
+  }
+}
+
+function drawClay(ctx, X, Y, rx, ry, pal, shape) {
+  ctx.fillStyle = pal.clay;
+  ctx.beginPath(); ctx.ellipse(X, Y, rx, ry, 0, 0, 6.2832); ctx.fill();
+  if (shape === 'rabbit' || ry > rx * 0.7) {           // face-on: rim and centre dome
+    ctx.fillStyle = pal.under;
+    ctx.beginPath(); ctx.ellipse(X, Y, rx * 0.72, ry * 0.72, 0, 0, 6.2832); ctx.fill();
+    ctx.fillStyle = pal.top;
+    ctx.beginPath(); ctx.ellipse(X, Y, rx * 0.4, ry * 0.4, 0, 0, 6.2832); ctx.fill();
+  } else {
+    ctx.fillStyle = pal.top;
+    ctx.beginPath(); ctx.ellipse(X, Y - ry * 0.45, rx * 0.55, ry * 0.5, 0, 0, 6.2832); ctx.fill();
+    ctx.fillStyle = pal.under;
+    ctx.beginPath(); ctx.ellipse(X, Y + ry * 0.35, rx * 0.95, ry * 0.45, 0, 0, Math.PI); ctx.fill();
+  }
+}
+
+function drawScene(ctx, eye, now, pal) {
+  const dx = zp => eye * cfg.disp * S * zp * 0.5;
+  if (cfg.poster) posterBackdrop(ctx, dx); else worldBackdrop(ctx, dx);
 
   if (cfg.guides) {
     ctx.lineWidth = Math.max(1.5, 2 * S); ctx.strokeStyle = '#5a5a5a';
     ctx.setLineDash([10 * S, 9 * S]);
-    for (const k of ['H', 'L']) {
+    for (const p of guidePaths) {
       ctx.beginPath();
+      let pen = false;
       for (let i = 0; i <= 48; i++) {
-        const t = i / 48, [x, y] = bez(PATH[k], t), X = x * W + dx(zAt(t)), Y = y * H;
-        i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y);
+        const q = sample(p, i / 48);
+        if (!q) { pen = false; continue; }
+        pen ? ctx.lineTo(q.X + dx(q.zp), q.Y) : ctx.moveTo(q.X + dx(q.zp), q.Y);
+        pen = true;
       }
       ctx.stroke();
     }
     ctx.setLineDash([]);
     ctx.font = `600 ${Math.round(13 * S)}px ui-sans-serif,system-ui,sans-serif`;
     ctx.textAlign = 'center'; ctx.fillStyle = '#9a9a9a'; ctx.strokeStyle = '#9a9a9a';
-    for (const k of ['H', 'L']) {
-      const [x, y] = bez(PATH[k], 0.26), X = x * W + dx(zAt(0.26)), Y = y * H;
-      ctx.beginPath(); ctx.arc(X, Y, 9 * S, 0, 6.2832); ctx.stroke();
-      ctx.fillText('HOLD ' + k, X, Y + 28 * S);
+    for (const p of guidePaths) {
+      const q = sample(p, p.uHold);
+      if (!q) continue;
+      const X = q.X + dx(q.zp);
+      ctx.beginPath(); ctx.arc(X, q.Y, 9 * S, 0, 6.2832); ctx.stroke();
+      ctx.fillText(p.house ? 'HOLD ' + p.house : 'HOLD', X, q.Y + 28 * S);
     }
-    const bx = 0.5 * W + dx(1), by = 0.43 * H, r = 16 * S;
-    ctx.beginPath();
-    ctx.moveTo(bx - r, by); ctx.lineTo(bx + r, by); ctx.moveTo(bx, by - r); ctx.lineTo(bx, by + r);
-    ctx.stroke();
-    ctx.beginPath(); ctx.arc(bx, by, r * 0.6, 0, 6.2832); ctx.stroke();
-    ctx.fillText('BREAK', bx, by + r + 16 * S);
+    let b = null;
+    if (cfg.poster) b = {X: 0.5 * W, Y: 0.43 * H, zp: 1};
+    else if (cfg.pres === 'skeet') b = project([0, CROSS_H, 0]);
+    else if (guidePaths.length) b = sample(guidePaths[0], 0.45);
+    if (b) {
+      const bx = b.X + dx(b.zp), by = b.Y, r = 16 * S;
+      ctx.beginPath();
+      ctx.moveTo(bx - r, by); ctx.lineTo(bx + r, by); ctx.moveTo(bx, by - r); ctx.lineTo(bx, by + r);
+      ctx.stroke();
+      ctx.beginPath(); ctx.arc(bx, by, r * 0.6, 0, 6.2832); ctx.stroke();
+      ctx.fillText('BREAK', bx, by + r + 16 * S);
+    }
   }
 
+  const tscale = TYPE_SCALE[cfg.ttype];
   for (const c of clays) {
-    const u = (now - c.t0) / 1000 / cfg.dur;
+    const u = (now - c.t0) / 1000 / c.dur;
     if (u < 0 || u >= 1) continue;
-    const p = PATH[c.h], t = drag(u), z = zAt(t), [x, y] = bez(p, t);
-    const X = x * W + dx(z), Y = y * H;
+    const q = sample(c.p, u);
+    if (!q) continue;
+    const X = q.X + dx(q.zp), Y = q.Y;
 
     if (cfg.trail) {
       ctx.strokeStyle = '#484848'; ctx.lineWidth = Math.max(1, 1.5 * S);
       ctx.beginPath();
-      const n = Math.max(2, Math.ceil(t * 40));
+      const n = Math.max(2, Math.ceil(u * 40));
+      let pen = false;
       for (let i = 0; i <= n; i++) {
-        const tt = t * i / n, [tx, ty] = bez(p, tt);
-        i ? ctx.lineTo(tx * W + dx(zAt(tt)), ty * H) : ctx.moveTo(tx * W + dx(zAt(tt)), ty * H);
+        const t = sample(c.p, u * i / n);
+        if (!t) { pen = false; continue; }
+        pen ? ctx.lineTo(t.X + dx(t.zp), t.Y) : ctx.moveTo(t.X + dx(t.zp), t.Y);
+        pen = true;
       }
       ctx.stroke();
     }
 
-    // instantaneous velocity (px/s) for the motion-blur streak
-    const d = bezD(p, t), dtdu = K * Math.exp(-K * u) / KD;
-    let vx = d[0] * W, vy = d[1] * H;
-    const len = Math.hypot(vx, vy) || 1, speed = len * dtdu / cfg.dur;
+    // instantaneous screen velocity for the motion-blur streak
+    const du = 0.004, q0 = sample(c.p, Math.max(0, u - du)) || q;
+    let vx = q.X - q0.X, vy = q.Y - q0.Y;
+    const len = Math.hypot(vx, vy) || 1, speed = len / (du * c.dur);
     vx /= len; vy /= len;
-    const rx = W * 0.012 * cfg.size * (1 + 0.45 * z), ry = rx * 0.42;
-    const step = speed * 0.0045;
+    const rx = W * 0.012 * cfg.size * tscale * q.sc;
+    let flat = 0.42;
+    if (c.p.shape === 'rabbit') flat = 1;
+    else if (c.p.shape === 'teal') flat = 0.8;
+    else if (cfg.ttype === 'battue') { const k = clamp((u - 0.55) / 0.35, 0, 1); flat = 0.12 + 0.75 * k * k * (3 - 2 * k); }
+    const ry = rx * flat, step = speed * 0.0045;
+    ctx.fillStyle = pal.ghost;
     for (let i = 7; i >= 1; i--) {
       ctx.globalAlpha = 0.34 * (1 - i / 8);
-      ctx.fillStyle = '#e8e8e8';
       ctx.beginPath(); ctx.ellipse(X - vx * step * i, Y - vy * step * i, rx, ry, 0, 0, 6.2832); ctx.fill();
     }
     ctx.globalAlpha = 1;
-    ctx.fillStyle = '#f2f2f2';
-    ctx.beginPath(); ctx.ellipse(X, Y, rx, ry, 0, 0, 6.2832); ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath(); ctx.ellipse(X, Y - ry * 0.45, rx * 0.55, ry * 0.5, 0, 0, 6.2832); ctx.fill();
-    ctx.fillStyle = '#9c9c9c';
-    ctx.beginPath(); ctx.ellipse(X, Y + ry * 0.35, rx * 0.95, ry * 0.45, 0, 0, Math.PI); ctx.fill();
+    drawClay(ctx, X, Y, rx, ry, pal, c.p.shape);
   }
 }
 
@@ -336,21 +656,120 @@ function resize() {
   for (let i = 3; i < o.length; i += 4) o[i] = 255;
 }
 
+// ---------- drills ----------
+let drill = null;
+const HOUSE_NAME = {high: 'High House', low: 'Low House', doubles: 'Doubles'};
+function drillSteps(kind) {
+  const st = (n, mode) => ({pres: 'skeet', view: String(n), mode, n: mode === 'doubles' ? 2 : 1, label: `Station ${n} · ${HOUSE_NAME[mode]}`, group: 'Station ' + n});
+  const steps = [];
+  if (kind === 'round') {
+    for (const n of [1, 2, 3, 4, 5, 6, 7, 8]) {
+      steps.push(st(n, 'high'), st(n, 'low'));
+      if ([1, 2, 6, 7].includes(n)) steps.push(st(n, 'doubles'));
+    }
+    const opt = st(8, 'low'); opt.label += ' (option)'; steps.push(opt);
+  } else if (kind === 'station') {
+    const n = cfg.pres === 'skeet' && cfg.view !== 'poster' ? +cfg.view : 4;
+    for (let i = 0; i < 5; i++) steps.push(st(n, 'high'));
+    for (let i = 0; i < 5; i++) steps.push(st(n, 'low'));
+  } else if (kind === 'randst') {
+    for (let i = 0; i < 25; i++) steps.push(st(1 + Math.floor(Math.random() * 8), pick(['high', 'low'])));
+  } else {
+    for (let i = 0; i < 20; i++) {
+      const p = pick(['trap', 'rabbit', 'teal', 'crosser', 'incomer']);
+      steps.push({pres: p, n: 1, label: PRES[p].name[0] + PRES[p].name.slice(1).toLowerCase(), group: PRES[p].name[0] + PRES[p].name.slice(1).toLowerCase()});
+    }
+  }
+  return steps;
+}
+function drillHud() {
+  const el = $('hudDrill');
+  el.hidden = !drill;
+  if (!drill) return;
+  const s = drill.steps[clamp(drill.phase === 'fly' ? drill.i - 1 : drill.i, 0, drill.steps.length - 1)];
+  el.innerHTML = '';
+  el.append('DRILL ', Object.assign(document.createElement('b'), {textContent: `${drill.thrown}/${drill.total}`}), ' · ' + (drill.phase === 'wait' ? 'next: ' : '') + s.label.toUpperCase());
+}
+function startDrill(kind) {
+  const steps = drillSteps(kind);
+  drill = {
+    kind, steps, i: 0, thrown: 0, total: steps.reduce((a, s) => a + s.n, 0), phase: 'wait',
+    nextAt: performance.now() + 1800, t0: performance.now(),
+    name: $('drillKind').selectedOptions[0].textContent,
+    saved: {pres: $('pres').value, view: $('view').value, mode: $('mode').value}
+  };
+  clays = [];
+  $('btnDrill').textContent = 'Stop drill';
+  $('sum').classList.remove('on');
+  toast('Drill: ' + steps[0].label);
+  drillHud();
+}
+function endDrill(finished) {
+  const d = drill; drill = null;
+  $('pres').value = d.saved.pres; $('view').value = d.saved.view; $('mode').value = d.saved.mode;
+  readUI();
+  $('btnDrill').textContent = 'Start drill';
+  drillHud();
+  idleSince = performance.now();
+  if (!finished) { toast('Drill stopped'); return; }
+  const secs = Math.round((performance.now() - d.t0) / 1000), groups = {};
+  for (const s of d.steps) groups[s.group] = (groups[s.group] || 0) + s.n;
+  const rows = [['Targets thrown', d.thrown], ['Time', Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0')],
+    ['Speed', cfg.mult.toFixed(2) + '× · ' + mphFor(cfg.mult).toFixed(0) + ' mph'],
+    ['Wind', cfg.wind ? cfg.wind + ' mph, ' + $('windDir').selectedOptions[0].textContent : 'Calm'],
+    ['Target variation', cfg.vary ? Math.round(cfg.vary * 100) + '%' : 'Off'],
+    ...Object.entries(groups)];
+  const tb = $('sumTable'); tb.innerHTML = '';
+  for (const [k, v] of rows) {
+    const tr = tb.insertRow();
+    tr.insertCell().textContent = k; tr.insertCell().textContent = v;
+  }
+  $('sumSub').textContent = d.name;
+  $('sum').dataset.kind = d.kind;
+  $('sum').classList.add('on');
+}
+function drillTick(now) {
+  if (drill.phase === 'fly' && !clays.length) {
+    if (drill.i >= drill.steps.length) { endDrill(true); return; }
+    drill.phase = 'wait'; drill.nextAt = now + cfg.delay * 1000;
+    toast('Next: ' + drill.steps[drill.i].label);
+    drillHud();
+  } else if (drill.phase === 'wait' && now >= drill.nextAt) {
+    const s = drill.steps[drill.i];
+    $('pres').value = s.pres;
+    if (s.view) { $('view').value = s.view; $('mode').value = s.mode; }
+    readUI();
+    launch();
+    drill.i++; drill.thrown += s.n; drill.phase = 'fly';
+    drillHud();
+  }
+}
+function pull() {
+  if (drill) { if (drill.phase === 'wait') drill.nextAt = 0; return; }   // during a drill, pulling calls for the next bird early
+  launch();
+}
+
 // ---------- main loop ----------
 let frames = 0, fpsT = performance.now();
 function frame(now) {
-  clays = clays.filter(c => (now - c.t0) / 1000 / cfg.dur < 1);
-  if (clays.length) idleSince = now;
-  else if (cfg.loop && now - idleSince >= cfg.delay * 1000) pull();
+  clays = clays.filter(c => (now - c.t0) / 1000 / c.dur < 1);
+  if (drill) drillTick(now);
+  else if (clays.length) idleSince = now;
+  else if (cfg.loop && now - idleSince >= cfg.delay * 1000) launch();
 
-  drawEye(lctx, 1, now);
-  drawEye(rctx, -1, now);
-  composite();
+  if (cfg.flat) drawScene(vctx, 0, now, PAL2D);
+  else {
+    drawScene(lctx, 1, now, PAL3D);
+    drawScene(rctx, -1, now, PAL3D);
+    composite();
+  }
 
+  let z = null;
   if (clays.length) {
-    const c = clays[0], z = zAt(drag(Math.min(1, (now - c.t0) / 1000 / cfg.dur)));
-    $('hudZ').textContent = (z >= 0 ? '+' : '') + z.toFixed(2);
-  } else $('hudZ').textContent = '—';
+    const c = clays[0], q = sample(c.p, clamp((now - c.t0) / 1000 / c.dur, 0, 1));
+    if (q) z = q.zp;
+  }
+  $('hudZ').textContent = z === null ? '—' : (z >= 0 ? '+' : '') + z.toFixed(2);
 
   frames++;
   if (now - fpsT >= 500) { $('fps').textContent = Math.round(frames * 1000 / (now - fpsT)); frames = 0; fpsT = now; }
@@ -368,8 +787,10 @@ function setVal(id, v) { $(id).value = v; $(id).dispatchEvent(new Event('input',
 document.addEventListener('input', e => {
   readUI();
   const el = e.target;
-  if (el.type === 'checkbox' && e.isTrusted) toast(el.parentElement.textContent.trim() + (el.checked ? ' ON' : ' OFF'));
-  if (el.id === 'mode' && e.isTrusted) toast('Mode: ' + MODE_NAMES[cfg.mode]);
+  if (!e.isTrusted) return;
+  if (el.type === 'checkbox') toast(el.parentElement.textContent.trim() + (el.checked ? ' ON' : ' OFF'));
+  else if (el.tagName === 'SELECT' && el.id !== 'drillKind') toast(el.selectedOptions[0].textContent);
+  if (['pres', 'view', 'mode'].includes(el.id)) { clays = []; idleSince = performance.now() - 1e6; }
 });
 
 document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
@@ -395,10 +816,10 @@ function toggleDrawer() {
   const shut = $('drawer').classList.toggle('shut');
   $('btnDrawer').textContent = shut ? 'Controls' : 'Hide';
 }
-function toggleGuides() {
-  $('guides').checked = !$('guides').checked;
-  $('guides').dispatchEvent(new Event('input', {bubbles: true}));
-  toast('Dry-Fire Poster Guides ' + ($('guides').checked ? 'ON' : 'OFF'));
+function toggleBox(id, label) {
+  $(id).checked = !$(id).checked;
+  $(id).dispatchEvent(new Event('input', {bubbles: true}));
+  toast(label + ($(id).checked ? ' ON' : ' OFF'));
 }
 async function fullscreen() {
   try {
@@ -409,15 +830,19 @@ async function fullscreen() {
 $('btnPull').onclick = pull;
 $('btnFull').onclick = fullscreen;
 $('btnDrawer').onclick = toggleDrawer;
+$('btnDrill').onclick = () => drill ? endDrill(false) : startDrill($('drillKind').value);
+$('sumClose').onclick = () => $('sum').classList.remove('on');
+$('sumAgain').onclick = () => startDrill($('sum').dataset.kind);
 view.addEventListener('pointerdown', pull);
 
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  const tag = e.target.tagName;
+  if (e.key === 'Escape') { $('sum').classList.remove('on'); return; }
   if (e.code === 'Space') { e.preventDefault(); pull(); return; }
-  if (tag === 'SELECT') return;
+  if (e.target.tagName === 'SELECT') return;
   const k = e.key.toLowerCase();
-  if (k === 'g') toggleGuides();
+  if (k === 'g') toggleBox('guides', 'Dry-Fire Poster Guides');
+  else if (k === 'd') toggleBox('flat', '2D mode');
   else if (k === 'h') toggleDrawer();
   else if (k === 'f') fullscreen();
 });
